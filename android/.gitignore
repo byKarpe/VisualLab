@@ -1,0 +1,16 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin
+
+# SDK NDI propietario de Vizrt: no versionar
+app/src/main/jniLibs/
+app/src/main/cpp/Include/
+app/src/main/cpp/include/

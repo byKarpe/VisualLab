@@ -1,0 +1,58 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: build y publicar release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test
+
+      - name: Compilar release
+        run: cargo build --release
+
+      - name: Empaquetar PC
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $folder = "VisualLab-$version-win64"
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          Copy-Item target\release\VisualLab.exe "$folder\VisualLab.exe"
+          Copy-Item README.md, LICENSE "$folder\"
+          New-Item -ItemType Directory -Force "$folder\docs" | Out-Null
+          Copy-Item docs\GUIA_USUARIO.md, docs\ROADMAP.md "$folder\docs\"
+          Compress-Archive -Path "$folder\*" -DestinationPath "VisualLab-$version-win64.zip" -Force
+
+      - name: Empaquetar código Android
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          Compress-Archive -Path "android\*" -DestinationPath "VisualLab-$version-android-src.zip" -Force
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          # Sin el runtime NDI (propiedad de Vizrt): instala NDI Tools o define VISUALLAB_NDI_LIBRARY
+          files: |
+            VisualLab-*-win64.zip
+            VisualLab-*-android-src.zip
+          generate_release_notes: true

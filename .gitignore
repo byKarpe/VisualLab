@@ -1,0 +1,18 @@
+/target
+/dist
+/VisualLab-*.zip
+*.pdb
+*.ilk
+
+# Runtime NDI propietario de Vizrt: no se versiona ni se redistribuye
+Processing.NDI.Lib.*.dll
+
+# Capturas locales
+*.png
+!docs/**/*.png
+
+# Configuración local de editores
+.vscode/
+.idea/
+*.user
+.DS_Store
