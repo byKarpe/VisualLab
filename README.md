@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml/badge.svg)](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/visual-lab/)
 
 **Visual Lab** es un generador de visuales en tiempo real para VJ y directo, pensado para
 enviar su salida a **Resolume Arena** como fuente **NDI**. Está disponible para **Windows (PC)**
@@ -41,10 +42,11 @@ Descarga la última versión desde **[GitHub Releases](https://github.com/byKarp
   Instrucciones en [`android/README.md`](android/README.md).
 
 > **Runtime NDI:** no se incluye en los paquetes porque es software propietario de Vizrt.
-> En Windows instala **NDI Tools / NDI Runtime** (gratuito en `ndi.video`) o copia
-> `Processing.NDI.Lib.x64.dll` junto a `VisualLab.exe` (o define la variable
-> `VISUALLAB_NDI_LIBRARY` con la ruta al DLL). Si no hay runtime, la app funciona igualmente
-> como vista previa local. En Android hay que añadir el SDK NDI for Android al compilar
+> En Windows instala **NDI Tools / NDI Runtime** (gratuito en `ndi.video`). La app busca
+> primero esas instalaciones estándar; si el runtime está en otra carpeta, define
+> explícitamente `VISUALLAB_NDI_LIBRARY` con la ruta al DLL. No se carga automáticamente
+> una DLL colocada junto al ejecutable. Si no hay runtime, la app funciona igualmente como
+> vista previa local. En Android hay que añadir el SDK NDI for Android al compilar
 > (ver [`android/README.md`](android/README.md)).
 
 ## Inicio rápido (PC)
@@ -55,7 +57,7 @@ Descarga la última versión desde **[GitHub Releases](https://github.com/byKarp
 4. **Humo**: arrastra el ratón sobre la vista previa para pintar fluido; activa **«Seguir cursor»**
    para que el humo acompañe al ratón sin pulsar.
 5. **Fuego**, **Texto LED** y **Lluvia**: activa y ajusta cada efecto a tu gusto.
-6. **Salida**: elige 1280×720 o 1920×1080; NDI se inicia automáticamente.
+6. **Salida**: elige 1280×720 o 1920×1080 y pulsa **Iniciar NDI** (por seguridad NDI empieza detenido).
 7. En **Resolume Arena** añade una fuente NDI y elige **Visual Lab (PC)**.
 
 ## Inicio rápido (Android)
@@ -81,11 +83,11 @@ Descarga la última versión desde **[GitHub Releases](https://github.com/byKarp
 
 Visual Lab usa el **mismo esquema que OSVJ**:
 
-- Al abrir la app (a los ~3 s) se consultan las releases públicas de GitHub en segundo plano.
+- Al abrir la app (a los ~3 s) se consultan las releases públicas de GitHub en segundo plano si la opción **«Buscar actualizaciones al iniciar»** está activada en la tarjeta **«Actualizaciones»**. Se puede desactivar desde la interfaz o con `VISUALLAB_NO_UPDATE_CHECK=1`.
 - Si hay una versión más nueva, aparece un botón **«Actualización vX.Y.Z»** en la barra de
   estado y la tarjeta **«Actualizaciones»** en la pestaña Salida, con notas, descarga directa y
   enlace a la release. También hay un botón manual **«Buscar actualizaciones»**.
-- La descarga se abre en el navegador: no hay autoinstalación.
+- La descarga se abre en el navegador: no hay autoinstalación, y solo se aceptan URLs del repositorio oficial de GitHub.
 - Para publicar una versión: actualiza `Cargo.toml`, haz commit y empuja la etiqueta `vX.Y.Z`
   (`git tag vX.Y.Z && git push origin vX.Y.Z`). El workflow `.github/workflows/release.yml`
   compila en Windows, empaqueta el ZIP del PC y el código Android, y crea la release en GitHub.

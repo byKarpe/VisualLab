@@ -26,10 +26,14 @@ fn main() -> eframe::Result<()> {
     if args.iter().any(|arg| arg == "--check-updates") {
         std::process::exit(visual_lab::update::probe());
     }
+    if args.iter().any(|arg| arg == "--version" || arg == "-V") {
+        println!("{APP_NAME} {APP_VERSION}");
+        return Ok(());
+    }
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
             "{APP_NAME} {APP_VERSION}\n\n\
-             Uso:\n  VisualLab.exe [imagen]\n  VisualLab.exe --selftest\n  VisualLab.exe --probe-ndi\n  VisualLab.exe --check-updates\n  VisualLab.exe --help\n\n\
+             Uso:\n  VisualLab.exe [imagen]\n  VisualLab.exe --selftest\n  VisualLab.exe --probe-ndi\n  VisualLab.exe --check-updates\n  VisualLab.exe --version\n  VisualLab.exe --help\n\n\
              Salida NDI: fuente «Visual Lab (PC)» · 30 fps · RGBA.\n\
              Interfaz en español con el estándar visual Mac Seamless de OSVJ.\n\
              Repositorio: {}",

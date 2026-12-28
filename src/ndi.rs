@@ -141,23 +141,24 @@ impl Drop for NdiService {
 }
 
 /// Rutas candidatas del runtime NDI 6 en Windows, en orden de preferencia.
+///
+/// Primero se usan las instalaciones estándar de NDI Tools/Runtime. Solo si no
+/// están disponibles se acepta una ruta explícita en `VISUALLAB_NDI_LIBRARY`;
+/// no se carga automáticamente una DLL colocada junto al ejecutable.
 fn runtime_candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    if let Ok(path) = std::env::var("VISUALLAB_NDI_LIBRARY") {
-        paths.push(PathBuf::from(path));
-    }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        paths.push(dir.join("Processing.NDI.Lib.x64.dll"));
-        paths.push(dir.join("runtime").join("Processing.NDI.Lib.x64.dll"));
-    }
     paths.push(PathBuf::from(
         r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll",
     ));
     paths.push(PathBuf::from(
         r"C:\Program Files\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll",
     ));
+    if let Ok(path) = std::env::var("VISUALLAB_NDI_LIBRARY") {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            paths.push(path);
+        }
+    }
     paths
 }
 
@@ -181,7 +182,7 @@ fn load_ndi() -> Result<Ndi, String> {
         Err(error) => {
             errors.push(format!("búsqueda automática: {error}"));
             Err(format!(
-                "No se encontró el runtime NDI 6. Instala NDI Tools o copia Processing.NDI.Lib.x64.dll junto al .exe. ({})",
+                "No se encontró el runtime NDI 6. Instala NDI Tools/Runtime o define VISUALLAB_NDI_LIBRARY con una ruta explícita. ({})",
                 errors.join(" | ")
             ))
         }

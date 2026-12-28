@@ -7,6 +7,7 @@
 
 use serde_json::Value;
 use std::cmp::Ordering;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
@@ -220,8 +221,78 @@ fn fetch_updates() -> Result<Option<UpdateInfo>, String> {
     Ok(best_update(&json, CURRENT_VERSION))
 }
 
+fn settings_path() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("LOCALAPPDATA"))
+        .or_else(|| std::env::var_os("HOME"))?;
+    Some(PathBuf::from(base).join("VisualLab").join("settings.json"))
+}
+
+/// Indica si se deben buscar actualizaciones automáticamente al abrir la app.
+#[must_use]
+pub fn load_check_on_start() -> bool {
+    if std::env::var("VISUALLAB_NO_UPDATE_CHECK").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    }) {
+        return false;
+    }
+    let Some(path) = settings_path() else {
+        return true;
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return true;
+    };
+    value
+        .get("check_updates_on_start")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+}
+
+/// Guarda la preferencia de comprobar actualizaciones al iniciar.
+pub fn save_check_on_start(enabled: bool) -> Result<(), String> {
+    let Some(path) = settings_path() else {
+        return Err("No se encontró una carpeta de configuración de usuario".to_owned());
+    };
+    let mut value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if !value.is_object() {
+        value = serde_json::json!({});
+    }
+    if let Some(object) = value.as_object_mut() {
+        object.insert("check_updates_on_start".to_owned(), Value::Bool(enabled));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())
+}
+
+/// Comprueba que una URL de actualización apunte al repositorio oficial.
+#[must_use]
+pub fn allowed_url(url: &str) -> bool {
+    !url.chars().any(char::is_whitespace)
+        && (url == RELEASES_PAGE
+            || url.starts_with("https://github.com/byKarpe/VisualLab/releases/")
+            || url.starts_with("https://github.com/byKarpe/VisualLab/releases/download/"))
+}
+
 /// Abre una URL en el navegador del sistema (descarga o página de la release).
 pub fn open_url(url: &str) -> Result<(), String> {
+    if !allowed_url(url) {
+        return Err("La URL de actualización no pertenece al repositorio oficial".to_owned());
+    }
     webbrowser::open(url)
         .map(|_| ())
         .map_err(|error| format!("No se pudo abrir el enlace: {error}"))
@@ -254,6 +325,22 @@ pub fn probe() -> i32 {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_repository_release_urls_are_allowed() {
+        assert!(allowed_url("https://github.com/byKarpe/VisualLab/releases"));
+        assert!(allowed_url(
+            "https://github.com/byKarpe/VisualLab/releases/tag/v0.1.1"
+        ));
+        assert!(allowed_url(
+            "https://github.com/byKarpe/VisualLab/releases/download/v0.1.1/VisualLab-0.1.1-win64.zip"
+        ));
+        assert!(!allowed_url("https://example.com/VisualLab/releases"));
+        assert!(!allowed_url("https://github.com/byKarpe/Other/releases"));
+        assert!(!allowed_url(
+            "https://github.com/byKarpe/VisualLab/releases evil"
+        ));
+    }
 
     #[test]
     fn parse_version_accepts_prefix_and_suffix() {

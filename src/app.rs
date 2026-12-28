@@ -146,6 +146,7 @@ pub struct VisualLabApp {
     update_state: UpdateState,
     update_rx: Option<Receiver<Result<Option<UpdateInfo>, String>>>,
     update_auto_started: bool,
+    check_updates_on_start: bool,
 
     // Tiempo
     started: Instant,
@@ -213,12 +214,13 @@ impl VisualLabApp {
             pointer_tracker: PointerTracker::new(),
             splats: Vec::with_capacity(16),
             pending_clear_trail: false,
-            ndi: Some(NdiService::start(SOURCE_NAME)),
-            ndi_enabled: true,
+            ndi: None,
+            ndi_enabled: false,
             last_ndi: now.checked_sub(Duration::from_secs(1)).unwrap_or(now),
             update_state: UpdateState::Idle,
             update_rx: None,
             update_auto_started: false,
+            check_updates_on_start: update::load_check_on_start(),
             started: now,
             last_frame: now,
         }
@@ -415,7 +417,10 @@ impl eframe::App for VisualLabApp {
             .clamp(0.001, 0.1);
         self.last_frame = now;
         self.poll_updates();
-        if !self.update_auto_started && now.duration_since(self.started) >= Duration::from_secs(3) {
+        if self.check_updates_on_start
+            && !self.update_auto_started
+            && now.duration_since(self.started) >= Duration::from_secs(3)
+        {
             self.update_auto_started = true;
             self.start_update_check();
         }
@@ -973,8 +978,18 @@ impl VisualLabApp {
                 }
             });
             ui.add_space(8.0);
+            let mut auto_check = self.check_updates_on_start;
+            if ui
+                .checkbox(&mut auto_check, "Buscar actualizaciones al iniciar")
+                .changed()
+            {
+                self.check_updates_on_start = auto_check;
+                if let Err(error) = update::save_check_on_start(auto_check) {
+                    self.update_state = UpdateState::Error(error);
+                }
+            }
             ui.label(
-                RichText::new("Se comprueban las releases de GitHub al abrir la app; la descarga se abre en el navegador (sin autoinstalación).")
+                RichText::new("La descarga se abre en el navegador (sin autoinstalación) y solo se aceptan enlaces del repositorio oficial.")
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
