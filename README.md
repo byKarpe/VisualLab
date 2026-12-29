@@ -1,5 +1,7 @@
 # Visual Lab
 
+**Español** | [English](README.en.md)
+
 [![CI](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml/badge.svg)](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/visual-lab/)
@@ -7,8 +9,9 @@
 
 **Visual Lab** es un generador de visuales en tiempo real para VJ y directo, pensado para
 enviar su salida a **Resolume Arena** como fuente **NDI**. Está disponible para **Windows (PC)**
-y **Android (tablet)** y comparte con OSVJ el estándar visual *Mac Seamless UI* (interfaz en
-español, glassmorphism índigo/violeta, barra lateral de iconos y tarjetas de cristal).
+y **Android (tablet)** y comparte con OSVJ el estándar visual *Mac Seamless UI* (interfaz
+bilingüe español/inglés con selector `ES | EN`, glassmorphism índigo/violeta, barra lateral de
+iconos y tarjetas de cristal).
 
 ![Escena completa de Visual Lab](docs/img/escena-completa.png)
 

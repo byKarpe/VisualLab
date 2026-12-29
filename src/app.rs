@@ -1,6 +1,7 @@
 //! Estado de la aplicación e interfaz Mac Seamless (estándar visual de OSVJ).
 
 use crate::font::strip_columns;
+use crate::i18n::{self, Language, t};
 use crate::ndi::{NDI_FPS, NdiFrame, NdiService, NdiStatus, SOURCE_NAME};
 use crate::pointer::{PointerTracker, Splat};
 use crate::render::{DEFAULT_CANVAS, FrameParams, Renderer};
@@ -49,13 +50,13 @@ impl Section {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Imagen => "Imagen",
-            Self::PixelArt => "Píxel Art",
-            Self::Humo => "Humo",
-            Self::Fuego => "Fuego",
-            Self::TextoLed => "Texto LED",
-            Self::Lluvia => "Lluvia",
-            Self::Salida => "Salida",
+            Self::Imagen => t("Imagen"),
+            Self::PixelArt => t("Píxel Art"),
+            Self::Humo => t("Humo"),
+            Self::Fuego => t("Fuego"),
+            Self::TextoLed => t("Texto LED"),
+            Self::Lluvia => t("Lluvia"),
+            Self::Salida => t("Salida"),
         }
     }
 }
@@ -147,6 +148,7 @@ pub struct VisualLabApp {
     update_rx: Option<Receiver<Result<Option<UpdateInfo>, String>>>,
     update_auto_started: bool,
     check_updates_on_start: bool,
+    language: Language,
 
     // Tiempo
     started: Instant,
@@ -156,6 +158,8 @@ pub struct VisualLabApp {
 impl VisualLabApp {
     /// Crea la app a partir del contexto de eframe.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let language = i18n::initial_language();
+        i18n::set_language(language);
         theme::apply(&cc.egui_ctx);
         let mut renderer = None;
         let mut texture_id = None;
@@ -195,7 +199,7 @@ impl VisualLabApp {
             fire_intensity: 0.0,
             fire_speed: 1.0,
             fire_palette: 0,
-            text: "VISUAL LAB · NDI · RESOLUME".to_owned(),
+            text: t("VISUAL LAB · NDI · RESOLUME").to_owned(),
             text_speed: 90.0,
             text_size: 14.0,
             text_color_idx: 2,
@@ -221,6 +225,7 @@ impl VisualLabApp {
             update_rx: None,
             update_auto_started: false,
             check_updates_on_start: update::load_check_on_start(),
+            language,
             started: now,
             last_frame: now,
         }
@@ -283,7 +288,10 @@ impl VisualLabApp {
 
     fn pick_image(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp", "bmp"])
+            .add_filter(
+                t("Imágenes"),
+                &[t("png"), t("jpg"), t("jpeg"), t("webp"), t("bmp")],
+            )
             .pick_file()
         {
             self.load_image(&path);
@@ -317,7 +325,7 @@ impl VisualLabApp {
                 self.section = Section::PixelArt;
             }
             Err(error) => {
-                self.image_error = Some(format!("No se pudo abrir la imagen: {error}"));
+                self.image_error = Some(crate::trf!("No se pudo abrir la imagen: {error}"));
             }
         }
     }
@@ -333,24 +341,24 @@ impl VisualLabApp {
 
     fn ndi_line(&self) -> (String, Color32) {
         match &self.ndi {
-            None => ("NDI: detenido".to_owned(), theme::TEXT_FAINT),
+            None => (t("NDI: detenido").to_owned(), theme::TEXT_FAINT),
             Some(service) => match service.status() {
-                NdiStatus::Starting => ("NDI: iniciando…".to_owned(), theme::YELLOW),
+                NdiStatus::Starting => (t("NDI: iniciando…").to_owned(), theme::YELLOW),
                 NdiStatus::Running {
                     source,
                     connections,
                 } => {
                     let receivers = if connections == 1 {
-                        "1 receptor".to_owned()
+                        t("1 receptor").to_owned()
                     } else {
-                        format!("{connections} receptores")
+                        crate::trf!("{connections} receptores")
                     };
                     (
-                        format!("NDI: emitiendo · {source} · {receivers}"),
+                        crate::trf!("NDI: emitiendo · {source} · {receivers}"),
                         theme::GREEN,
                     )
                 }
-                NdiStatus::Error(error) => (format!("NDI: no disponible · {error}"), RED_SOFT),
+                NdiStatus::Error(error) => (crate::trf!("NDI: no disponible · {error}"), RED_SOFT),
             },
         }
     }
@@ -429,7 +437,7 @@ impl eframe::App for VisualLabApp {
         theme::handle_window_resize(ui);
 
         // Franja superior integrada de 44 px con semáforos (Windows) y arrastre.
-        Panel::top("franja-titulo")
+        Panel::top(t("franja-titulo"))
             .exact_size(theme::TITLEBAR_HEIGHT)
             .resizable(false)
             .frame(Frame::NONE)
@@ -438,21 +446,21 @@ impl eframe::App for VisualLabApp {
             });
 
         // Barra de estado inferior.
-        Panel::bottom("estado")
+        Panel::bottom(t("estado"))
             .exact_size(26.0)
             .resizable(false)
             .frame(Frame::NONE.inner_margin(Margin::symmetric(12, 2)))
             .show(ui, |ui| self.status_bar(ui));
 
         // Barra lateral de iconos de 68 px.
-        Panel::left("lateral")
+        Panel::left(t("lateral"))
             .resizable(false)
             .exact_size(theme::SIDEBAR_WIDTH)
             .frame(Frame::NONE.inner_margin(Margin::symmetric(0, 10)))
             .show(ui, |ui| self.sidebar(ui));
 
         // Panel de controles a la derecha.
-        Panel::right("controles")
+        Panel::right(t("controles"))
             .resizable(false)
             .exact_size(336.0)
             .frame(Frame::NONE.inner_margin(Margin::symmetric(10, 10)))
@@ -472,29 +480,45 @@ impl eframe::App for VisualLabApp {
 }
 
 impl VisualLabApp {
-    fn status_bar(&self, ui: &mut Ui) {
+    /// Cambia el idioma de la interfaz y lo guarda en ajustes.
+    fn set_language(&mut self, lang: Language) {
+        if self.language == lang {
+            return;
+        }
+        self.language = lang;
+        i18n::set_language(lang);
+        if let Err(error) = i18n::save_language(lang) {
+            self.update_state = UpdateState::Error(error);
+        }
+    }
+
+    fn status_bar(&mut self, ui: &mut Ui) {
         let (text, color) = self.ndi_line();
         let compact = if text.chars().count() > 110 {
             let cut: String = text.chars().take(107).collect();
-            format!("{cut}…")
+            crate::trf!("{cut}…")
         } else {
             text
         };
+        let mut chosen_language = None;
         ui.horizontal_centered(|ui| {
             let (dot_rect, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
             ui.painter().circle_filled(dot_rect.center(), 3.5, color);
             ui.label(RichText::new(compact).size(11.0).color(theme::TEXT_DIM));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
-                    RichText::new(format!(
+                    RichText::new(crate::trf!(
                         "v{} · {}×{} · {} fps",
-                        APP_VERSION, self.resolution.0, self.resolution.1, NDI_FPS
+                        APP_VERSION,
+                        self.resolution.0,
+                        self.resolution.1,
+                        NDI_FPS
                     ))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
                 );
                 if let UpdateState::Available(info) = &self.update_state {
-                    let label = format!("Actualización v{}", info.version);
+                    let label = crate::trf!("Actualización v{}", info.version);
                     if theme::pill_button(ui, &label).clicked() {
                         let url = info
                             .download_url
@@ -503,8 +527,14 @@ impl VisualLabApp {
                         let _ = update::open_url(&url);
                     }
                 }
+                if let Some(lang) = language_selector(ui) {
+                    chosen_language = Some(lang);
+                }
             });
         });
+        if let Some(lang) = chosen_language {
+            self.set_language(lang);
+        }
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
@@ -532,18 +562,18 @@ impl VisualLabApp {
 
     fn section_texto_led(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Cartel LED"));
+            ui.label(theme::section(t("Cartel LED")));
             ui.add_space(4.0);
             ui.add(
                 egui::TextEdit::singleline(&mut self.text)
-                    .hint_text("Escribe el texto…")
+                    .hint_text(t("Escribe el texto…"))
                     .desired_width(f32::INFINITY),
             );
             ui.add_space(4.0);
             ui.label(
-                RichText::new(
+                RichText::new(t(
                     "Se muestra en mayúsculas; los acentos se simplifican a su letra base.",
-                )
+                ))
                 .size(11.0)
                 .color(theme::TEXT_FAINT),
             );
@@ -552,35 +582,35 @@ impl VisualLabApp {
                 egui::Slider::new(&mut self.text_speed, -300.0..=300.0)
                     .step_by(5.0)
                     .fixed_decimals(0)
-                    .text("Velocidad (px/s)"),
+                    .text(t("Velocidad (px/s)")),
             );
             ui.add(
                 egui::Slider::new(&mut self.text_size, 4.0..=28.0)
                     .step_by(1.0)
                     .fixed_decimals(0)
-                    .text("Tamaño LED"),
+                    .text(t("Tamaño LED")),
             );
             ui.add_space(6.0);
             ui.label(
-                RichText::new("El texto se desplaza en bucle como un cartel LED. Velocidad negativa lo mueve al revés; 0 lo deja fijo. Texto vacío lo apaga.")
+                RichText::new(t("El texto se desplaza en bucle como un cartel LED. Velocidad negativa lo mueve al revés; 0 lo deja fijo. Texto vacío lo apaga."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
         });
         ui.add_space(10.0);
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Color del cartel"));
+            ui.label(theme::section(t("Color del cartel")));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 for (index, (name, rgb)) in SMOKE_PRESETS.iter().enumerate() {
-                    if color_chip(ui, *rgb, self.text_color_idx == index, name, index == 0) {
+                    if color_chip(ui, *rgb, self.text_color_idx == index, t(name), index == 0) {
                         self.text_color_idx = index;
                     }
                 }
             });
             ui.add_space(4.0);
             ui.label(
-                RichText::new(SMOKE_PRESETS[self.text_color_idx].0)
+                RichText::new(t(SMOKE_PRESETS[self.text_color_idx].0))
                     .size(12.0)
                     .color(theme::TEXT_DIM),
             );
@@ -589,29 +619,29 @@ impl VisualLabApp {
 
     fn section_lluvia(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Lluvia digital"));
+            ui.label(theme::section(t("Lluvia digital")));
             ui.add_space(4.0);
             ui.add(
                 egui::Slider::new(&mut self.rain_intensity, 0.0..=1.0)
                     .fixed_decimals(2)
-                    .text("Intensidad"),
+                    .text(t("Intensidad")),
             );
             ui.add(
                 egui::Slider::new(&mut self.rain_speed, 0.2..=3.0)
                     .fixed_decimals(2)
-                    .text("Velocidad"),
+                    .text(t("Velocidad")),
             );
             ui.add(
                 egui::Slider::new(&mut self.rain_size, 6.0..=28.0)
                     .step_by(1.0)
                     .fixed_decimals(0)
-                    .text("Tamaño"),
+                    .text(t("Tamaño")),
             );
             ui.add_space(8.0);
-            ui.label(theme::section("Paleta"));
+            ui.label(theme::section(t("Paleta")));
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                for (index, name) in ["Verde", "Cian", "Magenta"].iter().enumerate() {
+                for (index, name) in [t("Verde"), t("Cian"), t("Magenta")].iter().enumerate() {
                     let active = self.rain_palette == index;
                     let clicked = if active {
                         theme::primary_action_button(ui, name).clicked()
@@ -625,7 +655,7 @@ impl VisualLabApp {
             });
             ui.add_space(8.0);
             ui.label(
-                RichText::new("Columnas de glifos que caen con cabeza brillante sobre la escena, estilo Matrix. Intensidad 0 la apaga.")
+                RichText::new(t("Columnas de glifos que caen con cabeza brillante sobre la escena, estilo Matrix. Intensidad 0 la apaga."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
@@ -634,32 +664,34 @@ impl VisualLabApp {
 
     fn section_imagen(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Imagen de entrada"));
+            ui.label(theme::section(t("Imagen de entrada")));
             ui.add_space(4.0);
             if self.has_image {
                 ui.label(
-                    RichText::new(self.image_name.as_deref().unwrap_or("Imagen cargada"))
+                    RichText::new(self.image_name.as_deref().unwrap_or(t("Imagen cargada")))
                         .size(13.0)
                         .color(theme::TEXT),
                 );
                 ui.label(
-                    RichText::new("El fondo se convierte en pixel art en la pestaña Píxel Art.")
-                        .size(11.0)
-                        .color(theme::TEXT_DIM),
+                    RichText::new(t(
+                        "El fondo se convierte en pixel art en la pestaña Píxel Art.",
+                    ))
+                    .size(11.0)
+                    .color(theme::TEXT_DIM),
                 );
             } else {
                 ui.label(
-                    RichText::new("Sin imagen: se muestra el fondo continuo de Visual Lab.")
+                    RichText::new(t("Sin imagen: se muestra el fondo continuo de Visual Lab."))
                         .size(12.0)
                         .color(theme::TEXT_DIM),
                 );
             }
             ui.add_space(10.0);
-            if theme::primary_action_button(ui, "Cargar imagen…").clicked() {
+            if theme::primary_action_button(ui, t("Cargar imagen…")).clicked() {
                 self.pick_image();
             }
             ui.add_space(6.0);
-            if self.has_image && theme::pill_button(ui, "Quitar imagen").clicked() {
+            if self.has_image && theme::pill_button(ui, t("Quitar imagen")).clicked() {
                 self.clear_image();
             }
             if let Some(error) = &self.image_error {
@@ -668,21 +700,21 @@ impl VisualLabApp {
             }
             ui.add_space(8.0);
             ui.label(
-                RichText::new("Formatos: PNG, JPG, WebP y BMP.")
+                RichText::new(t("Formatos: PNG, JPG, WebP y BMP."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
         });
         ui.add_space(10.0);
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Cómo se usa"));
+            ui.label(theme::section(t("Cómo se usa")));
             ui.add_space(4.0);
             for line in [
-                "1. Carga una imagen para convertirla en pixel art.",
-                "2. Ajusta píxel, colores y trama en Píxel Art.",
-                "3. Pinta humo con el ratón en la vista previa.",
-                "4. Añade fuego si quieres y elige la resolución.",
-                "5. En Resolume, elige la fuente NDI «Visual Lab (PC)».",
+                t("1. Carga una imagen para convertirla en pixel art."),
+                t("2. Ajusta píxel, colores y trama en Píxel Art."),
+                t("3. Pinta humo con el ratón en la vista previa."),
+                t("4. Añade fuego si quieres y elige la resolución."),
+                t("5. En Resolume, elige la fuente NDI «Visual Lab (PC)»."),
             ] {
                 ui.label(RichText::new(line).size(11.5).color(theme::TEXT_DIM));
             }
@@ -691,13 +723,13 @@ impl VisualLabApp {
 
     fn section_pixel_art(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Pixel art"));
+            ui.label(theme::section(t("Pixel art")));
             ui.add_space(4.0);
             if !self.has_image {
                 ui.label(
-                    RichText::new(
+                    RichText::new(t(
                         "Carga una imagen en la pestaña Imagen para activar el pixel art.",
-                    )
+                    ))
                     .size(11.5)
                     .color(theme::TEXT_DIM),
                 );
@@ -707,38 +739,42 @@ impl VisualLabApp {
                 egui::Slider::new(&mut self.pixel_size, 1.0..=32.0)
                     .step_by(1.0)
                     .fixed_decimals(0)
-                    .text("Píxel"),
+                    .text(t("Píxel")),
             );
             ui.add(
                 egui::Slider::new(&mut self.levels, 2.0..=16.0)
                     .step_by(1.0)
                     .fixed_decimals(0)
-                    .text("Colores"),
+                    .text(t("Colores")),
             );
             ui.add(
                 egui::Slider::new(&mut self.hue_cycle, 0.0..=1.0)
                     .fixed_decimals(2)
-                    .text("Ciclo de color"),
+                    .text(t("Ciclo de color")),
             );
             ui.add_space(6.0);
-            ui.checkbox(&mut self.dither, "Trama Bayer (dither)");
+            ui.checkbox(&mut self.dither, t("Trama Bayer (dither)"));
             ui.add_space(8.0);
             ui.label(
-                RichText::new("Píxel = tamaño de cada bloque en píxeles de salida. Colores = niveles por canal.")
+                RichText::new(t("Píxel = tamaño de cada bloque en píxeles de salida. Colores = niveles por canal."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
         });
         ui.add_space(10.0);
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Vista rápida"));
+            ui.label(theme::section(t("Vista rápida")));
             ui.add_space(4.0);
             ui.label(
-                RichText::new(format!(
+                RichText::new(crate::trf!(
                     "Bloque de {} px · {} niveles{}",
                     self.pixel_size as i32,
                     self.levels as i32,
-                    if self.dither { " · trama activa" } else { "" }
+                    if self.dither {
+                        t(" · trama activa")
+                    } else {
+                        t("")
+                    }
                 ))
                 .size(11.5)
                 .color(theme::TEXT_DIM),
@@ -748,47 +784,47 @@ impl VisualLabApp {
 
     fn section_humo(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Color del humo"));
+            ui.label(theme::section(t("Color del humo")));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 for (index, (name, rgb)) in SMOKE_PRESETS.iter().enumerate() {
-                    if color_chip(ui, *rgb, self.smoke_color_idx == index, name, index == 0) {
+                    if color_chip(ui, *rgb, self.smoke_color_idx == index, t(name), index == 0) {
                         self.smoke_color_idx = index;
                     }
                 }
             });
             ui.add_space(4.0);
             ui.label(
-                RichText::new(SMOKE_PRESETS[self.smoke_color_idx].0)
+                RichText::new(t(SMOKE_PRESETS[self.smoke_color_idx].0))
                     .size(12.0)
                     .color(theme::TEXT_DIM),
             );
         });
         ui.add_space(10.0);
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Pincel"));
+            ui.label(theme::section(t("Pincel")));
             ui.add_space(4.0);
             ui.add(
                 egui::Slider::new(&mut self.brush_size, 8.0..=120.0)
                     .step_by(1.0)
                     .fixed_decimals(0)
-                    .text("Tamaño"),
+                    .text(t("Tamaño")),
             );
             ui.add(
                 egui::Slider::new(&mut self.smoke_density, 0.2..=1.5)
                     .fixed_decimals(2)
-                    .text("Densidad"),
+                    .text(t("Densidad")),
             );
             ui.add(
                 egui::Slider::new(&mut self.half_life, 0.4..=4.0)
                     .fixed_decimals(1)
-                    .text("Duración (s)"),
+                    .text(t("Duración (s)")),
             );
             ui.add_space(8.0);
             let follow_text = if self.follow_cursor {
-                "Seguir cursor: Sí"
+                t("Seguir cursor: Sí")
             } else {
-                "Seguir cursor: No"
+                t("Seguir cursor: No")
             };
             let follow = if self.follow_cursor {
                 theme::primary_action_button(ui, follow_text)
@@ -800,12 +836,12 @@ impl VisualLabApp {
                 self.pointer_tracker.reset();
             }
             ui.add_space(6.0);
-            if theme::pill_button(ui, "Limpiar humo").clicked() {
+            if theme::pill_button(ui, t("Limpiar humo")).clicked() {
                 self.pending_clear_trail = true;
             }
             ui.add_space(8.0);
             ui.label(
-                RichText::new("Arrastra sobre la vista previa: el fluido sigue el movimiento y se arremolina como en WebGL-Fluid-Simulation. Con «Seguir cursor» acompaña al ratón sin pulsar.")
+                RichText::new(t("Arrastra sobre la vista previa: el fluido sigue el movimiento y se arremolina como en WebGL-Fluid-Simulation. Con «Seguir cursor» acompaña al ratón sin pulsar."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
@@ -814,23 +850,23 @@ impl VisualLabApp {
 
     fn section_fuego(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Fuego procedural"));
+            ui.label(theme::section(t("Fuego procedural")));
             ui.add_space(4.0);
             ui.add(
                 egui::Slider::new(&mut self.fire_intensity, 0.0..=1.0)
                     .fixed_decimals(2)
-                    .text("Intensidad"),
+                    .text(t("Intensidad")),
             );
             ui.add(
                 egui::Slider::new(&mut self.fire_speed, 0.2..=3.0)
                     .fixed_decimals(2)
-                    .text("Velocidad"),
+                    .text(t("Velocidad")),
             );
             ui.add_space(8.0);
-            ui.label(theme::section("Paleta"));
+            ui.label(theme::section(t("Paleta")));
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                for (index, name) in ["Clásico", "Verde", "Azul"].iter().enumerate() {
+                for (index, name) in [t("Clásico"), t("Verde"), t("Azul")].iter().enumerate() {
                     let active = self.fire_palette == index;
                     let clicked = if active {
                         theme::primary_action_button(ui, name).clicked()
@@ -844,7 +880,7 @@ impl VisualLabApp {
             });
             ui.add_space(8.0);
             ui.label(
-                RichText::new("El fuego sube desde el borde inferior y se suma sobre el pixel art o el fondo.")
+                RichText::new(t("El fuego sube desde el borde inferior y se suma sobre el pixel art o el fondo."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
@@ -853,11 +889,11 @@ impl VisualLabApp {
 
     fn section_salida(&mut self, ui: &mut Ui) {
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Resolución de salida"));
+            ui.label(theme::section(t("Resolución de salida")));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 for (w, h) in RESOLUTIONS {
-                    let label = format!("{w}×{h}");
+                    let label = crate::trf!("{w}×{h}");
                     let active = self.resolution == (w, h);
                     let clicked = if active {
                         theme::primary_action_button(ui, &label).clicked()
@@ -872,22 +908,22 @@ impl VisualLabApp {
             });
             ui.add_space(8.0);
             ui.label(
-                RichText::new(format!("Salida constante a {NDI_FPS} fps."))
+                RichText::new(crate::trf!("Salida constante a {NDI_FPS} fps."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
         });
         ui.add_space(10.0);
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Salida NDI"));
+            ui.label(theme::section(t("Salida NDI")));
             ui.add_space(4.0);
             let (text, color) = self.ndi_line();
             ui.label(RichText::new(text).size(12.0).color(color));
             ui.add_space(8.0);
             let label = if self.ndi_enabled {
-                "Detener NDI"
+                t("Detener NDI")
             } else {
-                "Iniciar NDI"
+                t("Iniciar NDI")
             };
             let clicked = if self.ndi_enabled {
                 theme::pill_button(ui, label).clicked()
@@ -899,7 +935,7 @@ impl VisualLabApp {
             }
             ui.add_space(8.0);
             ui.label(
-                RichText::new(format!(
+                RichText::new(crate::trf!(
                     "En Resolume Arena abre una fuente NDI y elige «{SOURCE_NAME}». El PC tiene que estar en la misma red que el equipo con Resolume."
                 ))
                 .size(11.0)
@@ -918,27 +954,27 @@ impl VisualLabApp {
         };
         let checking = matches!(self.update_state, UpdateState::Checking);
         let (status_text, status_color) = match &self.update_state {
-            UpdateState::Idle => ("Sin comprobar todavía.".to_owned(), theme::TEXT_FAINT),
-            UpdateState::Checking => ("Buscando actualizaciones…".to_owned(), theme::YELLOW),
+            UpdateState::Idle => (t("Sin comprobar todavía.").to_owned(), theme::TEXT_FAINT),
+            UpdateState::Checking => (t("Buscando actualizaciones…").to_owned(), theme::YELLOW),
             UpdateState::UpToDate => (
-                "Tenés la última versión publicada.".to_owned(),
+                t("Tenés la última versión publicada.").to_owned(),
                 theme::GREEN,
             ),
-            UpdateState::Error(error) => (format!("No se pudo comprobar: {error}"), RED_SOFT),
+            UpdateState::Error(error) => (crate::trf!("No se pudo comprobar: {error}"), RED_SOFT),
             UpdateState::Available(info) => (
-                format!("Nueva versión v{} disponible", info.version),
+                crate::trf!("Nueva versión v{} disponible", info.version),
                 theme::TEXT,
             ),
         };
         let notes = available
             .as_ref()
-            .map(|info| info.notes.lines().take(4).collect::<Vec<_>>().join(" "))
+            .map(|info| info.notes.lines().take(4).collect::<Vec<_>>().join(t(" ")))
             .unwrap_or_default();
         theme::glass_card(ui, Color32::TRANSPARENT, |ui| {
-            ui.label(theme::section("Actualizaciones"));
+            ui.label(theme::section(t("Actualizaciones")));
             ui.add_space(4.0);
             ui.label(
-                RichText::new(format!("Versión actual: v{APP_VERSION}"))
+                RichText::new(crate::trf!("Versión actual: v{APP_VERSION}"))
                     .size(12.0)
                     .color(theme::TEXT_DIM),
             );
@@ -949,7 +985,7 @@ impl VisualLabApp {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 if let Some(info) = &available {
-                    if theme::primary_action_button(ui, &format!("Descargar v{}", info.version))
+                    if theme::primary_action_button(ui, &crate::trf!("Descargar v{}", info.version))
                         .clicked()
                     {
                         let url = info
@@ -960,15 +996,15 @@ impl VisualLabApp {
                             self.update_state = UpdateState::Error(error);
                         }
                     }
-                    if theme::pill_button(ui, "Ver release").clicked() {
+                    if theme::pill_button(ui, t("Ver release")).clicked() {
                         let _ = update::open_url(&info.url);
                     }
                 } else if theme::pill_button(
                     ui,
                     if checking {
-                        "Buscando…"
+                        t("Buscando…")
                     } else {
-                        "Buscar actualizaciones"
+                        t("Buscar actualizaciones")
                     },
                 )
                 .clicked()
@@ -980,7 +1016,7 @@ impl VisualLabApp {
             ui.add_space(8.0);
             let mut auto_check = self.check_updates_on_start;
             if ui
-                .checkbox(&mut auto_check, "Buscar actualizaciones al iniciar")
+                .checkbox(&mut auto_check, t("Buscar actualizaciones al iniciar"))
                 .changed()
             {
                 self.check_updates_on_start = auto_check;
@@ -989,7 +1025,7 @@ impl VisualLabApp {
                 }
             }
             ui.label(
-                RichText::new("La descarga se abre en el navegador (sin autoinstalación) y solo se aceptan enlaces del repositorio oficial.")
+                RichText::new(t("La descarga se abre en el navegador (sin autoinstalación) y solo se aceptan enlaces del repositorio oficial."))
                     .size(11.0)
                     .color(theme::TEXT_FAINT),
             );
@@ -1023,7 +1059,7 @@ impl VisualLabApp {
                     );
                     let hit = ui.interact(
                         rect,
-                        ui.scope_id().with("vista-previa"),
+                        ui.scope_id().with(t("vista-previa")),
                         Sense::click_and_drag(),
                     );
                     let hovered = hit.hovered() || response.hovered();
@@ -1047,9 +1083,9 @@ impl VisualLabApp {
                         Layout::centered_and_justified(egui::Direction::TopDown),
                         |ui| {
                             ui.label(
-                                RichText::new(
+                                RichText::new(t(
                                     "No hay GPU disponible para renderizar la vista previa.",
-                                )
+                                ))
                                 .size(13.0)
                                 .color(theme::TEXT_DIM),
                             );
@@ -1060,11 +1096,11 @@ impl VisualLabApp {
         });
 
         let hint = match self.section {
-            Section::Humo => "Arrastra sobre la vista previa para pintar humo",
-            Section::Imagen if !self.has_image => "Carga una imagen para empezar",
-            Section::TextoLed => "Escribe en el panel para ver el cartel LED deslizante",
-            Section::Lluvia => "Sube la intensidad para activar la lluvia digital",
-            _ => "La vista previa muestra exactamente lo que sale por NDI",
+            Section::Humo => t("Arrastra sobre la vista previa para pintar humo"),
+            Section::Imagen if !self.has_image => t("Carga una imagen para empezar"),
+            Section::TextoLed => t("Escribe en el panel para ver el cartel LED deslizante"),
+            Section::Lluvia => t("Sube la intensidad para activar la lluvia digital"),
+            _ => t("La vista previa muestra exactamente lo que sale por NDI"),
         };
         ui.add_space(8.0);
         ui.vertical_centered(|ui| {
@@ -1152,7 +1188,7 @@ impl VisualLabApp {
 /// Dibuja un ítem de la barra lateral (contenedor de 14 px, glow `#C04BFF`).
 fn rail_item(ui: &mut Ui, section: Section, active: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(52.0, 54.0), Sense::click());
-    let id = egui::Id::unique(("rail-item", section.label()));
+    let id = egui::Id::unique((t("rail-item"), section.label()));
     let t = ui.ctx().animate_bool_with_time(id, response.hovered(), 0.2);
     let radius = CornerRadius::same(14);
     if active {
@@ -1359,6 +1395,35 @@ fn paint_rail_icon(painter: &egui::Painter, c: Pos2, section: Section, color: Co
 }
 
 /// Muestra de color circular para elegir el tono del humo.
+fn language_selector(ui: &mut Ui) -> Option<Language> {
+    let mut selected = None;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
+        for lang in [Language::Es, Language::En] {
+            let active = i18n::language() == lang;
+            let text = RichText::new(lang.badge())
+                .size(10.5)
+                .strong()
+                .color(if active {
+                    Color32::WHITE
+                } else {
+                    theme::TEXT_DIM
+                });
+            let button = egui::Button::new(text)
+                .fill(if active {
+                    theme::ORANGE
+                } else {
+                    Color32::from_rgba_unmultiplied(255, 255, 255, 12)
+                })
+                .corner_radius(11);
+            if ui.add(button).on_hover_text("Idioma / Language").clicked() {
+                selected = Some(lang);
+            }
+        }
+    });
+    selected
+}
+
 fn color_chip(ui: &mut Ui, rgb: [f32; 3], active: bool, name: &str, rainbow: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
     let center = rect.center();

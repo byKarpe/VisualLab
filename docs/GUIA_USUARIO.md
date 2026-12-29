@@ -150,7 +150,12 @@ que se desvanece; los glifos parpadean por celda.
 | Tamaño | 14 px | 6–28 px |
 | Paleta | Verde | Verde · Cian · Magenta |
 
-### 4.7 Salida
+### 4.7 Idioma y salida
+
+- **Idioma:** selector `ES | EN` en la barra de estado inferior. La preferencia se guarda en
+  `settings.json`; al primer arranque se detecta el idioma del sistema.
+
+### 4.8 Salida
 
 - **Resolución de salida:** `1280×720` (defecto) o `1920×1080`; salida constante a 30 fps.
 - **Salida NDI:** muestra el estado (`emitiendo`, `iniciando…`, `detenido` o el motivo del
