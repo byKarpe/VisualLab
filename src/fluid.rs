@@ -375,7 +375,14 @@ impl FluidSim {
     ///
     /// `dye_dissipation` controla cuánto se desvanece el humo: la vida media
     /// aproximada es `ln(2) / dye_dissipation` segundos.
-    pub fn step(&mut self, encoder: &mut wgpu::CommandEncoder, dt: f32, dye_dissipation: f32) {
+    /// `curl_strength` controla la vorticidad (remolinos) del fluido.
+    pub fn step(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        dt: f32,
+        dye_dissipation: f32,
+        curl_strength: f32,
+    ) {
         let sx = 1.0 / SIM_WIDTH as f32;
         let sy = 1.0 / SIM_HEIGHT as f32;
 
@@ -411,7 +418,7 @@ impl FluidSim {
                 0.0,
                 0.0,
                 0.0,
-                CURL_STRENGTH,
+                curl_strength.clamp(0.0, 80.0),
             ],
         );
         self.pass(

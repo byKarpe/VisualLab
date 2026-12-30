@@ -1,29 +1,50 @@
 # Visual Lab
 
 [![CI](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml/badge.svg)](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml)
+[![Último Release v0.2.0](https://img.shields.io/badge/release-v0.2.0-C04BFF?style=flat)](https://github.com/byKarpe/VisualLab/releases/tag/v0.2.0)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 
-**Visual Lab** es un generador de visuales en tiempo real para VJ y directo, pensado para
-enviar su salida a **Resolume Arena** como fuente **NDI**. Está disponible para **Windows (PC)**
-y **Android (tablet)** y comparte con OSVJ el estándar visual *Mac Seamless UI* (interfaz en
-español, glassmorphism índigo/violeta, barra lateral de iconos y tarjetas de cristal).
+**Visual Lab** (*byKarpe´s Projects*) es un generador de visuales en tiempo real para VJ y directo,
+pensado para enviar su salida a **Resolume Arena**, **OBS** u otro equipo mediante **NDI**,
+**salida virtual HDMI/DisplayPort** o **RTMP**. Disponible para **Windows (PC)** y **Android
+(tablet)**, en **Español e Inglés**, con sistema de temas *Mac Seamless UI* al estilo OSVJ.
+
+> **Nuevo Release [v0.2.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.2.0):**
+> Descarga el **[Instalador para Windows (`VisualLab-0.2.0-Setup.exe`)](https://github.com/byKarpe/VisualLab/releases/tag/v0.2.0)**
+> o el paquete portable, y consulta el detalle completo de novedades en [`CHANGELOG.md`](CHANGELOG.md).
 
 ![Escena completa de Visual Lab](docs/img/escena-completa.png)
 
+## Novedades en v0.2.0
+
+- **Generador de textos** con 5 estilos (*Cartel LED*, *Neón*, *Título*, *Onda*, *Glitch RGB*), 5 animaciones y **opacidad de fondo regulable (`0 %–100 %`)**.
+- **Animaciones de logos** con soporte de PNG transparente y 7 modos (*Fijo*, *Pulso*, *Flotar*, *Rotar 2D*, *Giro 3D*, *Rebote DVD*, *Glitch*).
+- **Humo de colores** con emisión automática (*Bocanadas*, *Fuentes*, *Espiral*), paletas multicolor y control de vorticidad.
+- **Sistema de agua** (ondas, refracción y cáusticas), **sistema de burbujas iridiscentes**, **fuego con chispas** y **FX Extra** (*Aurora / Plasma*, *Túnel estelar / Warp* y *Caleidoscopio*).
+- **Salida virtual HDMI / DisplayPort** (*Clean Feed* sin bordes en el monitor seleccionado) y **salida RTMP** para OBS o servidores de streaming vía `ffmpeg`.
+- **Splash Screen independiente** con nuevo logotipo, **icono nativo del `.exe`**, **menú de 6 temas estilo OSVJ** con guardado automático y **soporte bilingüe Español / English**.
+
+Ver todas las notas de la versión en [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Qué hace el programa
 
-Una sola escena compuesta que se publica por una única fuente NDI:
+Una sola escena compuesta en GPU que se publica simultáneamente por **NDI**, **HDMI/DP** y **RTMP**:
 
 | Efecto | Qué hace |
 | --- | --- |
 | **Imagen → Pixel art** | Carga una imagen (PNG/JPG/WebP/BMP) y la convierte en pixel art con tamaño de bloque, niveles de color, trama Bayer y ciclo de color. |
-| **Humo (fluido)** | Simulación de fluidos 2D real en GPU: velocidad, presión, vorticidad y colorante advectado con sombreado por gradiente. Se pinta arrastrando el ratón o el dedo; color Arcoíris o 6 colores planos. |
-| **Fuego** | Fuego procedural animado que sube desde el borde inferior, con intensidad, velocidad y 3 paletas (Clásico, Verde, Azul). |
-| **Cartel LED** | Texto escrito por el usuario (hasta 64 caracteres) en fuente bitmap 5×7, con LEDs redondos que se desplazan en bucle sobre una banda oscura, estilo marquesina LED. *(PC)* |
+| **Logo animado** | Carga un logo (recomendado PNG transparente) con 7 animaciones, escala, posición, opacidad y brillo de borde. *(PC)* |
+| **Generador de textos** | Texto en 5 estilos (*LED*, *Neón*, *Título*, *Onda*, *Glitch*), 5 animaciones, posición vertical y opacidad de fondo ajustable. *(PC)* |
+| **Humo de colores** | Simulación de fluidos 2D real en GPU: pintado con ratón/dedo o emisión automática (*Bocanadas*, *Fuentes*, *Espiral*), vorticidad y paletas multicolor. |
+| **Fuego + chispas** | Fuego procedural animado con brasas ascendentes, intensidad, velocidad y 4 paletas (*Clásico*, *Verde*, *Azul*, *Violeta*). |
+| **Sistema de agua** | Ondas de refracción sobre la escena, cáusticas luminosas, nivel ajustable y 4 paletas. *(PC)* |
+| **Sistema de burbujas** | Burbujas translúcidas iridiscentes ascendentes con densidad, tamaño, velocidad y 5 paletas. *(PC)* |
 | **Lluvia digital** | Columnas de glifos estilo Matrix que caen con cabeza brillante y cola que se desvanece, con 3 paletas. *(PC)* |
+| **FX Extra** | *Aurora / Ondas de plasma*, *Túnel estelar / Warp 3D* y *Caleidoscopio* radial en tiempo real. *(PC)* |
 
-Salida: **NDI 6** (`Visual Lab (PC)` / `Visual Lab (Android)`), RGBA, 30 fps, 1280×720 o
-1920×1080, con estado visible en la interfaz (emitiendo, receptores conectados, error).
+Salidas: **NDI 6** (`Visual Lab (PC)` / `Visual Lab (Android)`), **Salida virtual HDMI / DP**
+(*Clean Feed* a velocidad nativa GPU) y **RTMP** (H.264 baja latencia para OBS/streaming), en
+1280×720 o 1920×1080.
 
 ## Plataformas
 
@@ -33,10 +54,11 @@ Salida: **NDI 6** (`Visual Lab (PC)` / `Visual Lab (Android)`), RGBA, 30 fps, 12
 
 ## Descargar e instalar
 
-Descarga la última versión desde **[GitHub Releases](https://github.com/byKarpe/VisualLab/releases)**:
+Descarga la última versión (**[v0.2.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.2.0)**) desde **[GitHub Releases](https://github.com/byKarpe/VisualLab/releases)**:
 
-- **PC:** `VisualLab-<versión>-win64.zip` → descomprime y ejecuta `VisualLab.exe`.
-- **Android:** `VisualLab-<versión>-android-src.zip` (código fuente) o la carpeta [`android/`](android/)
+- **PC (Instalador recomendado):** `VisualLab-0.2.0-Setup.exe` → instalador guiado para Windows (Español / English) con accesos directos y desinstalador.
+- **PC (Portable):** `VisualLab-0.2.0-win64.zip` → descomprime y ejecuta `VisualLab.exe`.
+- **Android:** `VisualLab-0.2.0-android-src.zip` (código fuente) o la carpeta [`android/`](android/)
   del repositorio → ábrelo en Android Studio, compila e instala en la tablet.
   Instrucciones en [`android/README.md`](android/README.md).
 

@@ -45,6 +45,7 @@ pub fn run() -> i32 {
         rain_speed: 1.0,
         rain_size: 14.0,
         rain_palette: 0.0,
+        ..FrameParams::default()
     };
 
     // Trazo de fluido en diagonal con colores arcoíris, como el puntero real.
@@ -172,6 +173,51 @@ pub fn run() -> i32 {
         return 1;
     }
 
+    // Nuevos efectos: agua, burbujas, logo animado, texto neón, aurora y estrellas.
+    let mut logo_img = image::RgbaImage::new(128, 128);
+    for (x, y, pixel) in logo_img.enumerate_pixels_mut() {
+        let dx = x as f32 - 64.0;
+        let dy = y as f32 - 64.0;
+        let d = (dx * dx + dy * dy).sqrt();
+        if d < 54.0 {
+            *pixel = image::Rgba([255, 80, 220, 255]);
+        } else {
+            *pixel = image::Rgba([0, 0, 0, 0]);
+        }
+    }
+    renderer.set_logo_image(&logo_img);
+    let nuevos_fx = FrameParams {
+        water_intensity: 0.75,
+        water_level: 0.65,
+        bubbles_intensity: 0.85,
+        aurora_intensity: 0.7,
+        stars_intensity: 0.65,
+        logo_enabled: true,
+        logo_anim: 1.0,
+        logo_scale: 0.45,
+        led_enabled: true,
+        text_style: 1.0,
+        text_anim: 3.0,
+        led_size: 16.0,
+        led_color: [1.0, 0.3, 0.9],
+        led_strip_width: crate::font::strip_columns("VISUAL LAB · NDI · RESOLUME") as f32,
+        ..FrameParams::default()
+    };
+    renderer.render(&nuevos_fx, 4.5, DT, &[], 0.25);
+    let Some(nuevos_fx_scene) = renderer.readback() else {
+        eprintln!("Visual Lab selftest: falló la lectura de los nuevos efectos");
+        return 1;
+    };
+    let nuevos_changed = count_changed(&nuevos_fx_scene, &backdrop_scene);
+    println!(
+        "Nuevos FX (agua, burbujas, logo, neón, aurora, estrellas): {nuevos_changed} píxeles modificados"
+    );
+    if nuevos_changed < 5000 {
+        eprintln!("Visual Lab selftest: los nuevos efectos no modifican la escena");
+        return 1;
+    }
+    renderer.clear_logo_image();
+
     // Diagnóstico: solo fluido sobre el fondo continuo (sin imagen ni fuego).
     renderer.clear_fluid();
     let mut tracker3 = PointerTracker::new();
@@ -207,6 +253,7 @@ pub fn run() -> i32 {
         ("selftest-fluido.png", fluid_scene.as_slice()),
         ("selftest-fluido-fondo.png", fluid_backdrop.as_slice()),
         ("selftest-cartel-lluvia.png", overlays_scene.as_slice()),
+        ("selftest-nuevos-fx.png", nuevos_fx_scene.as_slice()),
         ("selftest-fondo.png", backdrop_scene.as_slice()),
     ] {
         let path = dist.join(name);

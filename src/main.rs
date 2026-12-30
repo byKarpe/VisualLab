@@ -13,7 +13,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
-use visual_lab::{APP_NAME, APP_VERSION, MIN_WINDOW, VisualLabApp};
+use std::sync::Arc;
+use visual_lab::splash::SPLASH_SIZE;
+use visual_lab::{APP_NAME, APP_VERSION, VisualLabApp};
+
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
+
+fn load_app_icon() -> Option<eframe::egui::IconData> {
+    let img = image::load_from_memory(APP_ICON_PNG).ok()?.to_rgba8();
+    let (width, height) = img.dimensions();
+    Some(eframe::egui::IconData {
+        rgba: img.into_raw(),
+        width,
+        height,
+    })
+}
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,25 +43,45 @@ fn main() -> eframe::Result<()> {
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
             "{APP_NAME} {APP_VERSION}\n\n\
-             Uso:\n  VisualLab.exe [imagen]\n  VisualLab.exe --selftest\n  VisualLab.exe --probe-ndi\n  VisualLab.exe --check-updates\n  VisualLab.exe --help\n\n\
-             Salida NDI: fuente «Visual Lab (PC)» · 30 fps · RGBA.\n\
-             Interfaz en español con el estándar visual Mac Seamless de OSVJ.\n\
+             Uso / Usage:\n  VisualLab.exe [imagen] [--lang es|en]\n  VisualLab.exe --selftest\n  VisualLab.exe --probe-ndi\n  VisualLab.exe --check-updates\n  VisualLab.exe --help\n\n\
+             byKarpe´s Projects · Open Source under MIT License.\n\
              Repositorio: {}",
             visual_lab::update::REPO_URL
         );
         return Ok(());
     }
-    let image_arg = args
-        .iter()
-        .find(|arg| !arg.starts_with("--"))
-        .map(PathBuf::from);
+    let mut lang_arg = None;
+    let mut image_arg = None;
+    let mut idx = 0;
+    while idx < args.len() {
+        let arg = &args[idx];
+        if arg == "--lang" {
+            if let Some(val) = args.get(idx + 1) {
+                lang_arg = visual_lab::i18n::Language::from_arg(val);
+            }
+            idx += 2;
+            continue;
+        }
+        if let Some(val) = arg.strip_prefix("--lang=") {
+            lang_arg = visual_lab::i18n::Language::from_arg(val);
+        } else if !arg.starts_with("--") && image_arg.is_none() {
+            image_arg = Some(PathBuf::from(arg));
+        }
+        idx += 1;
+    }
 
+    // Arranca en tamaño compacto de Splash Screen centrado; al terminar,
+    // VisualLabApp expande y abre la ventana principal completa.
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title(format!("{APP_NAME} {APP_VERSION}"))
         .with_app_id("visual-lab")
-        .with_inner_size([1360.0, 860.0])
-        .with_min_inner_size([MIN_WINDOW.x, MIN_WINDOW.y])
-        .with_resizable(true);
+        .with_inner_size(SPLASH_SIZE)
+        .with_resizable(false)
+        .with_always_on_top();
+
+    if let Some(icon) = load_app_icon() {
+        viewport = viewport.with_icon(Arc::new(icon));
+    }
 
     // Ventana Mac Seamless: sin barra de título separada y con transparencia
     // para el fondo continuo de borde a borde.
@@ -74,6 +108,9 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             let mut app = VisualLabApp::new(cc);
+            if let Some(lang) = lang_arg {
+                app.set_language(lang);
+            }
             if let Some(path) = &image_arg {
                 app.load_image_path(path);
             }

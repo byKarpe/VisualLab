@@ -10,6 +10,214 @@ use eframe::egui::{
     pos2, vec2,
 };
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Presets de temas visuales al estilo OSVJ (Mac Seamless Glassmorphism).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThemePreset {
+    /// Índigo y violeta (estándar original Mac Seamless de OSVJ).
+    MacSeamless,
+    /// Azul medianoche con acentos cian neón.
+    ObsidianCyber,
+    /// Rojo escénico oscuro con degradado carmesí-ámbar.
+    CrimsonStage,
+    /// Verde estudio profundo con acentos esmeralda.
+    EmeraldMatrix,
+    /// Ámbar cálido oscuro con acentos dorados y púrpura.
+    SolarGold,
+    /// Grafito neutro de estudio con acentos índigo claros.
+    CarbonStudio,
+}
+
+impl ThemePreset {
+    /// Todos los temas disponibles en orden de presentación.
+    pub const ALL: [Self; 6] = [
+        Self::MacSeamless,
+        Self::ObsidianCyber,
+        Self::CrimsonStage,
+        Self::EmeraldMatrix,
+        Self::SolarGold,
+        Self::CarbonStudio,
+    ];
+
+    /// Identificador estable para guardar el tema en disco.
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::MacSeamless => "mac-seamless",
+            Self::ObsidianCyber => "obsidian-cyber",
+            Self::CrimsonStage => "crimson-stage",
+            Self::EmeraldMatrix => "emerald-matrix",
+            Self::SolarGold => "solar-gold",
+            Self::CarbonStudio => "carbon-studio",
+        }
+    }
+
+    /// Recupera un tema a partir de su identificador guardado.
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.id() == id.trim())
+    }
+
+    /// Nombre visible del tema en el idioma indicado.
+    #[must_use]
+    pub fn label(self, english: bool) -> &'static str {
+        match (self, english) {
+            (Self::MacSeamless, _) => "Mac Seamless",
+            (Self::ObsidianCyber, false) => "Cian Cyber",
+            (Self::ObsidianCyber, true) => "Cyber Cyan",
+            (Self::CrimsonStage, false) => "Escenario Carmesí",
+            (Self::CrimsonStage, true) => "Crimson Stage",
+            (Self::EmeraldMatrix, false) => "Esmeralda Matrix",
+            (Self::EmeraldMatrix, true) => "Emerald Matrix",
+            (Self::SolarGold, false) => "Oro Solar",
+            (Self::SolarGold, true) => "Solar Gold",
+            (Self::CarbonStudio, false) => "Estudio Grafito",
+            (Self::CarbonStudio, true) => "Carbon Studio",
+        }
+    }
+
+    /// Paleta completa de colores para este tema.
+    #[must_use]
+    pub fn palette(self) -> ThemePalette {
+        match self {
+            Self::MacSeamless => ThemePalette {
+                backdrop_top: BACKDROP_TOP,
+                backdrop_mid: BACKDROP_MID,
+                backdrop_bottom: BACKDROP_BOTTOM,
+                halo_primary: Color32::from_rgba_unmultiplied(0x6A, 0x1B, 0x9A, 84),
+                halo_secondary: Color32::from_rgba_unmultiplied(0xA8, 0x24, 0x9A, 70),
+                accent: ORANGE,
+                accent_dim: ORANGE_DIM,
+                accent_soft: ACCENT_SOFT,
+                accent_start: ACCENT_START,
+                accent_end: ACCENT_END,
+                surface_2: SURFACE_2,
+            },
+            Self::ObsidianCyber => ThemePalette {
+                backdrop_top: Color32::from_rgb(0x07, 0x12, 0x1E),
+                backdrop_mid: Color32::from_rgb(0x0A, 0x1B, 0x2E),
+                backdrop_bottom: Color32::from_rgb(0x0E, 0x26, 0x40),
+                halo_primary: Color32::from_rgba_unmultiplied(0x00, 0x88, 0xCC, 78),
+                halo_secondary: Color32::from_rgba_unmultiplied(0x00, 0xD4, 0xFF, 54),
+                accent: Color32::from_rgb(0x00, 0xD4, 0xFF),
+                accent_dim: glass(0x00, 0x88, 0xCC, 115),
+                accent_soft: glass(0x00, 0xD4, 0xFF, 45),
+                accent_start: Color32::from_rgb(0x00, 0xD4, 0xFF),
+                accent_end: Color32::from_rgb(0x29, 0x62, 0xFF),
+                surface_2: glass(10, 26, 46, 238),
+            },
+            Self::CrimsonStage => ThemePalette {
+                backdrop_top: Color32::from_rgb(0x1D, 0x08, 0x0E),
+                backdrop_mid: Color32::from_rgb(0x2C, 0x0B, 0x15),
+                backdrop_bottom: Color32::from_rgb(0x3B, 0x0F, 0x1C),
+                halo_primary: Color32::from_rgba_unmultiplied(0xC2, 0x18, 0x5B, 82),
+                halo_secondary: Color32::from_rgba_unmultiplied(0xFF, 0x6F, 0x00, 56),
+                accent: Color32::from_rgb(0xFF, 0x4D, 0x6D),
+                accent_dim: glass(0xC9, 0x2A, 0x4E, 115),
+                accent_soft: glass(0xFF, 0x4D, 0x6D, 45),
+                accent_start: Color32::from_rgb(0xFF, 0x3D, 0x5A),
+                accent_end: Color32::from_rgb(0xFF, 0x8A, 0x00),
+                surface_2: glass(44, 12, 22, 238),
+            },
+            Self::EmeraldMatrix => ThemePalette {
+                backdrop_top: Color32::from_rgb(0x06, 0x19, 0x12),
+                backdrop_mid: Color32::from_rgb(0x0A, 0x26, 0x1B),
+                backdrop_bottom: Color32::from_rgb(0x0E, 0x34, 0x24),
+                halo_primary: Color32::from_rgba_unmultiplied(0x00, 0x99, 0x5E, 78),
+                halo_secondary: Color32::from_rgba_unmultiplied(0x00, 0xBF, 0xA5, 56),
+                accent: Color32::from_rgb(0x2C, 0xE6, 0x8B),
+                accent_dim: glass(0x12, 0x99, 0x5A, 115),
+                accent_soft: glass(0x2C, 0xE6, 0x8B, 45),
+                accent_start: Color32::from_rgb(0x00, 0xE6, 0x76),
+                accent_end: Color32::from_rgb(0x00, 0xB8, 0xD4),
+                surface_2: glass(10, 36, 26, 238),
+            },
+            Self::SolarGold => ThemePalette {
+                backdrop_top: Color32::from_rgb(0x1B, 0x11, 0x07),
+                backdrop_mid: Color32::from_rgb(0x28, 0x19, 0x0B),
+                backdrop_bottom: Color32::from_rgb(0x36, 0x21, 0x0F),
+                halo_primary: Color32::from_rgba_unmultiplied(0xD9, 0x77, 0x06, 78),
+                halo_secondary: Color32::from_rgba_unmultiplied(0xB8, 0x29, 0xDD, 56),
+                accent: Color32::from_rgb(0xFF, 0xB8, 0x30),
+                accent_dim: glass(0xC9, 0x7B, 0x10, 115),
+                accent_soft: glass(0xFF, 0xB8, 0x30, 45),
+                accent_start: Color32::from_rgb(0xFF, 0x9F, 0x1C),
+                accent_end: Color32::from_rgb(0xD9, 0x26, 0xAA),
+                surface_2: glass(40, 25, 12, 238),
+            },
+            Self::CarbonStudio => ThemePalette {
+                backdrop_top: Color32::from_rgb(0x10, 0x12, 0x17),
+                backdrop_mid: Color32::from_rgb(0x17, 0x1A, 0x22),
+                backdrop_bottom: Color32::from_rgb(0x1E, 0x23, 0x2E),
+                halo_primary: Color32::from_rgba_unmultiplied(0x53, 0x6D, 0xFE, 64),
+                halo_secondary: Color32::from_rgba_unmultiplied(0x90, 0xA4, 0xAE, 44),
+                accent: Color32::from_rgb(0x82, 0x96, 0xFF),
+                accent_dim: glass(0x53, 0x6D, 0xFE, 110),
+                accent_soft: glass(0x82, 0x96, 0xFF, 45),
+                accent_start: Color32::from_rgb(0x82, 0x96, 0xFF),
+                accent_end: Color32::from_rgb(0x53, 0x6D, 0xFE),
+                surface_2: glass(24, 28, 38, 238),
+            },
+        }
+    }
+}
+
+/// Paleta de colores resuelta para un tema activo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemePalette {
+    /// Color superior del fondo degradado.
+    pub backdrop_top: Color32,
+    /// Color central del fondo degradado.
+    pub backdrop_mid: Color32,
+    /// Color inferior del fondo degradado.
+    pub backdrop_bottom: Color32,
+    /// Halo radial principal.
+    pub halo_primary: Color32,
+    /// Halo radial secundario.
+    pub halo_secondary: Color32,
+    /// Color de acento principal (borde activo, foco, brillo).
+    pub accent: Color32,
+    /// Acento atenuado para fondos seleccionados.
+    pub accent_dim: Color32,
+    /// Acento suave para hover.
+    pub accent_soft: Color32,
+    /// Inicio del degradado de botones primarios.
+    pub accent_start: Color32,
+    /// Fin del degradado de botones primarios.
+    pub accent_end: Color32,
+    /// Superficie de popups y ventanas flotantes.
+    pub surface_2: Color32,
+}
+
+static ACTIVE_THEME: AtomicUsize = AtomicUsize::new(0);
+
+/// Devuelve el tema actualmente activo.
+#[must_use]
+pub fn current_preset() -> ThemePreset {
+    let idx = ACTIVE_THEME.load(Ordering::Relaxed);
+    ThemePreset::ALL
+        .get(idx)
+        .copied()
+        .unwrap_or(ThemePreset::MacSeamless)
+}
+
+/// Devuelve la paleta de colores del tema activo.
+#[must_use]
+pub fn active_palette() -> ThemePalette {
+    current_preset().palette()
+}
+
+/// Cambia el tema activo y lo aplica al contexto de egui.
+pub fn set_preset(ctx: &egui::Context, preset: ThemePreset) {
+    let idx = ThemePreset::ALL
+        .iter()
+        .position(|p| *p == preset)
+        .unwrap_or(0);
+    ACTIVE_THEME.store(idx, Ordering::Relaxed);
+    apply(ctx);
+}
+
 /// Color translúcido sin premultiplicar, válido en constantes.
 ///
 /// egui guarda los colores premultiplicados; aquí se convierte una vez.
@@ -191,12 +399,14 @@ pub fn draw_seamless_background(painter: &Painter, rect: Rect) {
     }
     ys.dedup_by(|a, b| (*a - *b).abs() < 0.01);
 
+    let pal = active_palette();
     let color_at = |y: f32| {
         let t = ((y - rect.top()) / rect.height()).clamp(0.0, 1.0);
         if t < 0.5 {
-            BACKDROP_TOP.lerp_to_gamma(BACKDROP_MID, t * 2.0)
+            pal.backdrop_top.lerp_to_gamma(pal.backdrop_mid, t * 2.0)
         } else {
-            BACKDROP_MID.lerp_to_gamma(BACKDROP_BOTTOM, (t - 0.5) * 2.0)
+            pal.backdrop_mid
+                .lerp_to_gamma(pal.backdrop_bottom, (t - 0.5) * 2.0)
         }
     };
     let max_radius = 0.5 * rect.width().min(rect.height());
@@ -229,7 +439,7 @@ pub fn draw_seamless_background(painter: &Painter, rect: Rect) {
             rect.top() + rect.height() * 0.40,
         ),
         short * 0.55,
-        Color32::from_rgba_unmultiplied(0x6A, 0x1B, 0x9A, 84),
+        pal.halo_primary,
     );
     radial_halo(
         &inner,
@@ -238,7 +448,7 @@ pub fn draw_seamless_background(painter: &Painter, rect: Rect) {
             rect.top() + rect.height() * 0.72,
         ),
         short * 0.46,
-        Color32::from_rgba_unmultiplied(0xA8, 0x24, 0x9A, 70),
+        pal.halo_secondary,
     );
 
     painter.rect_stroke(
@@ -365,14 +575,16 @@ pub fn primary_action_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
     ));
     let t = ui.ctx().animate_bool_with_time(id, response.hovered(), 0.2);
     let radius = CornerRadius::same(255);
-    // Glow exterior suave.
+    // Glow exterior suave con el color de acento del tema activo.
+    let pal = active_palette();
+    let [ar, ag, ab, _] = pal.accent.to_srgba_unmultiplied();
     let glow = 0.5 + 0.5 * t;
     ui.painter().rect_stroke(
         rect.expand(2.5),
         radius,
         Stroke::new(
             6.0,
-            Color32::from_rgba_unmultiplied(0xC0, 0x4B, 0xFF, (26.0 * glow) as u8),
+            Color32::from_rgba_unmultiplied(ar, ag, ab, (26.0 * glow) as u8),
         ),
         StrokeKind::Outside,
     );
@@ -381,7 +593,7 @@ pub fn primary_action_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
         radius,
         Stroke::new(
             3.0,
-            Color32::from_rgba_unmultiplied(0xC0, 0x4B, 0xFF, (44.0 * glow) as u8),
+            Color32::from_rgba_unmultiplied(ar, ag, ab, (44.0 * glow) as u8),
         ),
         StrokeKind::Outside,
     );
@@ -424,7 +636,10 @@ pub fn titlebar_drag_area(ui: &mut egui::Ui, title: &str) {
                 },
             rect.top(),
         ),
-        rect.max,
+        pos2(
+            (rect.right() - 116.0).max(rect.left() + 80.0),
+            rect.bottom(),
+        ),
     );
     let drag = ui.interact(
         drag_rect,
@@ -606,9 +821,10 @@ fn rounded_band_mesh(
 
 /// Pinta el degradado de acento dentro de la silueta redondeada de `rect`.
 pub fn gradient_fill(painter: &Painter, rect: Rect, radius: CornerRadius) {
+    let pal = active_palette();
     let mesh = rounded_band_mesh(rect, radius, |band| {
         let t = band as f32 / (GRADIENT_BANDS - 1) as f32;
-        ACCENT_START.lerp_to_gamma(ACCENT_END, t)
+        pal.accent_start.lerp_to_gamma(pal.accent_end, t)
     });
     if !mesh.is_empty() {
         painter.add(egui::Shape::mesh(mesh));
@@ -650,15 +866,16 @@ pub fn apply(ctx: &egui::Context) {
     style.spacing.scroll.bar_width = 6.0;
     style.animation_time = 0.22;
 
+    let pal = active_palette();
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = Color32::TRANSPARENT;
-    visuals.window_fill = SURFACE_2;
+    visuals.window_fill = pal.surface_2;
     visuals.window_stroke = Stroke::new(1.0, GLASS_BORDER);
     visuals.extreme_bg_color = SUNKEN;
     visuals.faint_bg_color = SURFACE_1;
-    visuals.selection.bg_fill = ORANGE_DIM;
-    visuals.selection.stroke = Stroke::new(1.0, ORANGE);
-    visuals.hyperlink_color = ORANGE;
+    visuals.selection.bg_fill = pal.accent_dim;
+    visuals.selection.stroke = Stroke::new(1.0, pal.accent);
+    visuals.hyperlink_color = pal.accent;
     visuals.warn_fg_color = YELLOW;
     visuals.error_fg_color = Color32::from_rgb(255, 96, 96);
 
@@ -673,18 +890,18 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
 
     visuals.widgets.hovered.bg_fill = GLASS_FILL_HOVER;
-    visuals.widgets.hovered.weak_bg_fill = ACCENT_SOFT;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, ORANGE);
+    visuals.widgets.hovered.weak_bg_fill = pal.accent_soft;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, pal.accent);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::WHITE);
 
-    visuals.widgets.active.bg_fill = ORANGE_DIM;
-    visuals.widgets.active.weak_bg_fill = ORANGE_DIM;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, ORANGE);
+    visuals.widgets.active.bg_fill = pal.accent_dim;
+    visuals.widgets.active.weak_bg_fill = pal.accent_dim;
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0, pal.accent);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
 
     visuals.widgets.open.bg_fill = GLASS_FILL_HOVER;
     visuals.widgets.open.weak_bg_fill = GLASS_FILL_HOVER;
-    visuals.widgets.open.bg_stroke = Stroke::new(1.0, ORANGE);
+    visuals.widgets.open.bg_stroke = Stroke::new(1.0, pal.accent);
     visuals.widgets.open.fg_stroke = Stroke::new(1.0, TEXT);
 
     let popup_shadow = Shadow {
