@@ -2,7 +2,7 @@
 ; Compilar con Inno Setup 6: ISCC.exe installer\VisualLab.iss
 
 #define MyAppName "Visual Lab"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #define MyAppPublisher "byKarpe's Projects"
 #define MyAppURL "https://github.com/byKarpe/VisualLab"
 #define MyAppExeName "VisualLab.exe"

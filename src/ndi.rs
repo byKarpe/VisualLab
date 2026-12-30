@@ -5,6 +5,7 @@
 //! runtime NDI no está instalado, el estado queda en [`NdiStatus::Error`] y la
 //! app sigue funcionando como preview local.
 
+use crate::i18n::t;
 use grafton_ndi::{
     FrameRate, Ndi, PixelFormat, Runtime, RuntimeOptions, Sender, SenderOptions, VideoFrame,
 };
@@ -61,7 +62,7 @@ impl NdiService {
         let status_thread = Arc::clone(&status);
         let source_name = source.to_owned();
         let handle = std::thread::Builder::new()
-            .name("ndi-send".to_owned())
+            .name(t("ndi-send").to_owned())
             .spawn(move || match open_sender(&source_name) {
                 Ok((_ndi, sender)) => {
                     if let Ok(mut state) = status_thread.lock() {
@@ -126,7 +127,7 @@ impl NdiService {
         self.status
             .lock()
             .map(|state| state.clone())
-            .unwrap_or_else(|_| NdiStatus::Error("estado NDI no disponible".to_owned()))
+            .unwrap_or_else(|_| NdiStatus::Error(t("estado NDI no disponible").to_owned()))
     }
 }
 
@@ -141,23 +142,24 @@ impl Drop for NdiService {
 }
 
 /// Rutas candidatas del runtime NDI 6 en Windows, en orden de preferencia.
+///
+/// Primero se usan las instalaciones estándar de NDI Tools/Runtime. Solo si no
+/// están disponibles se acepta una ruta explícita en `VISUALLAB_NDI_LIBRARY`;
+/// no se carga automáticamente una DLL colocada junto al ejecutable.
 fn runtime_candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    if let Ok(path) = std::env::var("VISUALLAB_NDI_LIBRARY") {
-        paths.push(PathBuf::from(path));
-    }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        paths.push(dir.join("Processing.NDI.Lib.x64.dll"));
-        paths.push(dir.join("runtime").join("Processing.NDI.Lib.x64.dll"));
-    }
     paths.push(PathBuf::from(
         r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll",
     ));
     paths.push(PathBuf::from(
         r"C:\Program Files\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll",
     ));
+    if let Ok(path) = std::env::var(t("VISUALLAB_NDI_LIBRARY")) {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            paths.push(path);
+        }
+    }
     paths
 }
 
@@ -171,18 +173,18 @@ fn load_ndi() -> Result<Ndi, String> {
         match Runtime::select(&RuntimeOptions::default().library_path(&path)) {
             Ok(runtime) => match runtime.initialize() {
                 Ok(ndi) => return Ok(ndi),
-                Err(error) => errors.push(format!("{}: {error}", path.display())),
+                Err(error) => errors.push(crate::trf!("{}: {error}", path.display())),
             },
-            Err(error) => errors.push(format!("{}: {error}", path.display())),
+            Err(error) => errors.push(crate::trf!("{}: {error}", path.display())),
         }
     }
     match Ndi::new() {
         Ok(ndi) => Ok(ndi),
         Err(error) => {
-            errors.push(format!("búsqueda automática: {error}"));
-            Err(format!(
-                "No se encontró el runtime NDI 6. Instala NDI Tools o copia Processing.NDI.Lib.x64.dll junto al .exe. ({})",
-                errors.join(" | ")
+            errors.push(crate::trf!("búsqueda automática: {error}"));
+            Err(crate::trf!(
+                "No se encontró el runtime NDI 6. Instala NDI Tools/Runtime o define VISUALLAB_NDI_LIBRARY con una ruta explícita. ({})",
+                errors.join(t(" | "))
             ))
         }
     }
@@ -195,7 +197,7 @@ fn open_sender(name: &str) -> Result<(Ndi, Sender), String> {
         .clock_video(false)
         .clock_audio(false);
     let sender = Sender::new(&ndi, &options)
-        .map_err(|error| format!("No se pudo crear la fuente NDI: {error}"))?;
+        .map_err(|error| crate::trf!("No se pudo crear la fuente NDI: {error}"))?;
     Ok((ndi, sender))
 }
 
@@ -208,10 +210,10 @@ fn send_frame(sender: &Sender, frame: NdiFrame) -> Result<(), String> {
         .frame_rate(rate)
         .data(frame.data)
         .build()
-        .map_err(|rejected| format!("Fotograma NDI inválido: {}", rejected.error()))?;
+        .map_err(|rejected| crate::trf!("Fotograma NDI inválido: {}", rejected.error()))?;
     sender
         .send_video(&video)
-        .map_err(|error| format!("Error al enviar por NDI: {error}"))
+        .map_err(|error| crate::trf!("Error al enviar por NDI: {error}"))
 }
 
 /// Prueba de línea de comandos: carga el runtime y crea la fuente 1 segundo.

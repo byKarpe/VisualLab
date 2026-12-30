@@ -269,6 +269,7 @@ impl VisualLabApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let saved = settings::load();
         theme::set_preset(&cc.egui_ctx, saved.theme);
+        crate::i18n::set_global_language(saved.lang);
         let mut renderer = None;
         let mut texture_id = None;
         let mut egui_renderer = None;
@@ -402,6 +403,7 @@ impl VisualLabApp {
     /// Cambia el idioma activo de la interfaz (ES / EN) y lo guarda.
     pub fn set_language(&mut self, lang: Language) {
         self.lang = lang;
+        crate::i18n::set_global_language(lang);
         self.save_preferences();
     }
 

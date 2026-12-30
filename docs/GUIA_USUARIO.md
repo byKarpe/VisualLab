@@ -34,10 +34,10 @@ digital) y los publica por **NDI** para usarlos en **Resolume Arena**. Funciona 
 2. Ejecuta `VisualLab.exe`. Windows puede pedir confirmación de SmartScreen porque el binario
    no está firmado.
 3. Runtime NDI: la app lo busca en este orden:
-   1. Variable de entorno `VISUALLAB_NDI_LIBRARY` (ruta al `Processing.NDI.Lib.x64.dll`).
-   2. `Processing.NDI.Lib.x64.dll` junto al `.exe` o en la subcarpeta `runtime\`.
-   3. `C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll` (NDI Tools).
-   4. Búsqueda automática del runtime instalado.
+   1. `C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll` y `C:\Program Files\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll` (instalación estándar de NDI Tools/Runtime).
+   2. Variable de entorno `VISUALLAB_NDI_LIBRARY` (ruta explícita al `Processing.NDI.Lib.x64.dll`).
+   3. Búsqueda automática del runtime instalado por el crate NDI.
+   No se carga automáticamente una DLL colocada junto al ejecutable.
 4. Comprobación rápida desde consola: `VisualLab.exe --probe-ndi` (o
    `cargo run -- --probe-ndi` si compilas tú).
 
@@ -150,14 +150,20 @@ que se desvanece; los glifos parpadean por celda.
 | Tamaño | 14 px | 6–28 px |
 | Paleta | Verde | Verde · Cian · Magenta |
 
-### 4.7 Salida
+### 4.7 Idioma y salida
+
+- **Idioma:** selector `ES | EN` en la barra de estado inferior. La preferencia se guarda en
+  `settings.json`; al primer arranque se detecta el idioma del sistema.
+
+### 4.8 Salida
 
 - **Resolución de salida:** `1280×720` (defecto) o `1920×1080`; salida constante a 30 fps.
 - **Salida NDI:** muestra el estado (`emitiendo`, `iniciando…`, `detenido` o el motivo del
-  error) y los receptores conectados. Botón **«Detener NDI» / «Iniciar NDI»**. El NDI se inicia
-  automáticamente al abrir la app. La fuente se llama **Visual Lab (PC)**.
+  error) y los receptores conectados. Botón **«Detener NDI» / «Iniciar NDI»**. Por seguridad
+  NDI empieza detenido hasta que se pulsa **Iniciar NDI**. La fuente se llama **Visual Lab (PC)**.
 - **Actualizaciones:** versión actual, estado de la comprobación, notas de la nueva versión si
-  existe, botones **«Descargar vX.Y.Z»**, **«Ver release»** y **«Buscar actualizaciones»**.
+  existe, casilla **«Buscar actualizaciones al iniciar»**, botones **«Descargar vX.Y.Z»**,
+  **«Ver release»** y **«Buscar actualizaciones»**.
 
 ### 4.8 Orden de composición
 
@@ -223,11 +229,13 @@ mismo equipo). Visual Lab publica por NDI, que es lo que Resolume consume direct
 ## 8. Actualizaciones
 
 - Al abrir la app, a los ~3 segundos se consulta la API pública de GitHub Releases del
-  repositorio (`byKarpe/VisualLab`).
+  repositorio (`byKarpe/VisualLab`) si la opción **«Buscar actualizaciones al iniciar»** está
+  activada (se puede desactivar desde la interfaz o con `VISUALLAB_NO_UPDATE_CHECK=1`).
 - Se ignoran borradores y versiones preliminares; se elige la versión más alta posterior a la
   instalada y se prefiere el paquete de Windows.
 - Si hay novedad: botón en la barra de estado + tarjeta en **Salida** con notas, descarga y
-  enlace a la release. La descarga se abre en el navegador; **no hay autoinstalación**.
+  enlace a la release. La descarga se abre en el navegador; **no hay autoinstalación** y solo
+  se aceptan URLs del repositorio oficial `github.com/byKarpe/VisualLab`.
 - También puedes comprobarlo manualmente con **«Buscar actualizaciones»** o
   `--check-updates`.
 - Para publicar una versión: actualiza la versión en `Cargo.toml`, haz commit y empuja la
@@ -240,7 +248,7 @@ mismo equipo). Visual Lab publica por NDI, que es lo que Resolume consume direct
 
 | Problema | Solución |
 | --- | --- |
-| «NDI: no disponible · No se encontró el runtime NDI 6…» | Instala NDI Tools/Runtime, copia `Processing.NDI.Lib.x64.dll` junto al `.exe` o define `VISUALLAB_NDI_LIBRARY` con su ruta. |
+| «NDI: no disponible · No se encontró el runtime NDI 6…» | Instala NDI Tools/Runtime o define `VISUALLAB_NDI_LIBRARY` con la ruta explícita al `Processing.NDI.Lib.x64.dll`. |
 | Resolume no ve la fuente NDI | Misma red y rango IP; firewall permitiendo `VisualLab.exe`; NDI Access Manager para elegir la interfaz de red; evita Wi-Fi con aislamiento de clientes. |
 | La fuente aparece «Offline» o 0×0 en Resolume | Suele ser un desajuste de IP/red entre equipos; desactiva adaptadores sobrantes o usa IPs manuales en el mismo rango. |
 | El humo no se ve | Sube «Densidad», pinta arrastrando sobre la vista previa y comprueba que no esté pulsado «Limpiar humo»; en Android, sube la Densidad y arrastra el dedo. |

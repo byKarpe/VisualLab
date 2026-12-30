@@ -1,5 +1,51 @@
 //! Soporte bilingüe (Español / English) para la interfaz de Visual Lab.
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
+static CURRENT_LANG: AtomicU8 = AtomicU8::new(0);
+
+/// Idioma activo global (usado por módulos en segundo plano como NDI y actualizaciones).
+#[must_use]
+pub fn current_language() -> Language {
+    match CURRENT_LANG.load(Ordering::Relaxed) {
+        1 => Language::En,
+        _ => Language::Es,
+    }
+}
+
+/// Actualiza el idioma global.
+pub fn set_global_language(lang: Language) {
+    CURRENT_LANG.store(
+        match lang {
+            Language::Es => 0,
+            Language::En => 1,
+        },
+        Ordering::Relaxed,
+    );
+}
+
+/// Traduce cadenas estáticas usadas por `ndi.rs` y `update.rs`.
+#[must_use]
+pub fn t(es: &'static str) -> &'static str {
+    if !current_language().is_english() {
+        return es;
+    }
+    match es {
+        "estado NDI no disponible" => "NDI status unavailable",
+        "La URL debe usar https://" => "URL must use https://",
+        "El enlace de actualización no es válido." => "Update link is invalid.",
+        _ => es,
+    }
+}
+
+/// Formatea una cadena localizada para mensajes de error dinámicos.
+#[macro_export]
+macro_rules! trf {
+    ($($arg:tt)*) => {
+        format!($($arg)*)
+    };
+}
+
 /// Idioma activo de la interfaz.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Language {

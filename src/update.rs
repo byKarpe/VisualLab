@@ -5,8 +5,10 @@
 //! actual y ofrece el enlace de descarga del asset de Windows. No hay
 //! autoinstalación: al pulsar «Descargar» se abre la descarga en el navegador.
 
+use crate::i18n::t;
 use serde_json::Value;
 use std::cmp::Ordering;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
@@ -89,13 +91,13 @@ pub fn compare_versions(a: &[u32], b: &[u32]) -> Ordering {
 fn pick_asset(assets: &[(String, String)]) -> Option<String> {
     let is_package = |name: &str| {
         let lower = name.to_ascii_lowercase();
-        lower.ends_with(".zip") || lower.ends_with(".exe") || lower.ends_with(".msi")
+        lower.ends_with(t(".zip")) || lower.ends_with(t(".exe")) || lower.ends_with(t(".msi"))
     };
     assets
         .iter()
         .find(|(name, _)| {
             let lower = name.to_ascii_lowercase();
-            (lower.contains("win") || lower.contains("windows")) && is_package(name)
+            (lower.contains(t("win")) || lower.contains(t("windows"))) && is_package(name)
         })
         .or_else(|| assets.iter().find(|(name, _)| is_package(name)))
         .or_else(|| assets.first())
@@ -111,23 +113,23 @@ pub fn best_update(releases_json: &Value, current: &str) -> Option<UpdateInfo> {
     let mut best: Option<(Vec<u32>, UpdateInfo)> = None;
     for release in releases {
         if release
-            .get("draft")
+            .get(t("draft"))
             .and_then(Value::as_bool)
             .unwrap_or(false)
         {
             continue;
         }
         if release
-            .get("prerelease")
+            .get(t("prerelease"))
             .and_then(Value::as_bool)
             .unwrap_or(false)
         {
             continue;
         }
         let tag = release
-            .get("tag_name")
+            .get(t("tag_name"))
             .and_then(Value::as_str)
-            .unwrap_or("");
+            .unwrap_or(t(""));
         let Some(version) = parse_version(tag) else {
             continue;
         };
@@ -140,15 +142,15 @@ pub fn best_update(releases_json: &Value, current: &str) -> Option<UpdateInfo> {
             continue;
         }
         let assets: Vec<(String, String)> = release
-            .get("assets")
+            .get(t("assets"))
             .and_then(Value::as_array)
             .map(|items| {
                 items
                     .iter()
                     .filter_map(|asset| {
-                        let name = asset.get("name").and_then(Value::as_str)?.to_owned();
+                        let name = asset.get(t("name")).and_then(Value::as_str)?.to_owned();
                         let url = asset
-                            .get("browser_download_url")
+                            .get(t("browser_download_url"))
                             .and_then(Value::as_str)?
                             .to_owned();
                         Some((name, url))
@@ -161,24 +163,24 @@ pub fn best_update(releases_json: &Value, current: &str) -> Option<UpdateInfo> {
             .iter()
             .map(u32::to_string)
             .collect::<Vec<_>>()
-            .join(".");
+            .join(t("."));
         let info = UpdateInfo {
             version: version_text,
             tag: tag.to_owned(),
             name: release
-                .get("name")
+                .get(t("name"))
                 .and_then(Value::as_str)
                 .unwrap_or(tag)
                 .to_owned(),
             url: release
-                .get("html_url")
+                .get(t("html_url"))
                 .and_then(Value::as_str)
                 .unwrap_or(RELEASES_PAGE)
                 .to_owned(),
             notes: release
-                .get("body")
+                .get(t("body"))
                 .and_then(Value::as_str)
-                .unwrap_or("")
+                .unwrap_or(t(""))
                 .trim()
                 .to_owned(),
             download_url,
@@ -205,26 +207,100 @@ fn fetch_updates() -> Result<Option<UpdateInfo>, String> {
     let agent: ureq::Agent = config.into();
     let body = agent
         .get(RELEASES_API)
-        .header("Accept", "application/vnd.github+json")
+        .header(t("Accept"), t("application/vnd.github+json"))
         .header(
-            "User-Agent",
+            t("User-Agent"),
             concat!("VisualLab/", env!("CARGO_PKG_VERSION")),
         )
         .call()
-        .map_err(|error| format!("GitHub no respondió: {error}"))?
+        .map_err(|error| crate::trf!("GitHub no respondió: {error}"))?
         .body_mut()
         .read_to_string()
-        .map_err(|error| format!("No se pudo leer la respuesta: {error}"))?;
+        .map_err(|error| crate::trf!("No se pudo leer la respuesta: {error}"))?;
     let json: Value =
-        serde_json::from_str(&body).map_err(|error| format!("Respuesta inválida: {error}"))?;
+        serde_json::from_str(&body).map_err(|error| crate::trf!("Respuesta inválida: {error}"))?;
     Ok(best_update(&json, CURRENT_VERSION))
+}
+
+fn settings_path() -> Option<PathBuf> {
+    let base = std::env::var_os(t("APPDATA"))
+        .or_else(|| std::env::var_os(t("LOCALAPPDATA")))
+        .or_else(|| std::env::var_os(t("HOME")))?;
+    Some(
+        PathBuf::from(base)
+            .join(t("VisualLab"))
+            .join(t("settings.json")),
+    )
+}
+
+/// Indica si se deben buscar actualizaciones automáticamente al abrir la app.
+#[must_use]
+pub fn load_check_on_start() -> bool {
+    if std::env::var(t("VISUALLAB_NO_UPDATE_CHECK")).is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    }) {
+        return false;
+    }
+    let Some(path) = settings_path() else {
+        return true;
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return true;
+    };
+    value
+        .get(t("check_updates_on_start"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+}
+
+/// Guarda la preferencia de comprobar actualizaciones al iniciar.
+pub fn save_check_on_start(enabled: bool) -> Result<(), String> {
+    let Some(path) = settings_path() else {
+        return Err(t("No se encontró una carpeta de configuración de usuario").to_owned());
+    };
+    let mut value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    if !value.is_object() {
+        value = serde_json::json!({});
+    }
+    if let Some(object) = value.as_object_mut() {
+        object.insert(t("check_updates_on_start").to_owned(), Value::Bool(enabled));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())
+}
+
+/// Comprueba que una URL de actualización apunte al repositorio oficial.
+#[must_use]
+pub fn allowed_url(url: &str) -> bool {
+    !url.chars().any(char::is_whitespace)
+        && (url == RELEASES_PAGE
+            || url.starts_with(t("https://github.com/byKarpe/VisualLab/releases/"))
+            || url.starts_with(t("https://github.com/byKarpe/VisualLab/releases/download/")))
 }
 
 /// Abre una URL en el navegador del sistema (descarga o página de la release).
 pub fn open_url(url: &str) -> Result<(), String> {
+    if !allowed_url(url) {
+        return Err(t("La URL de actualización no pertenece al repositorio oficial").to_owned());
+    }
     webbrowser::open(url)
         .map(|_| ())
-        .map_err(|error| format!("No se pudo abrir el enlace: {error}"))
+        .map_err(|error| crate::trf!("No se pudo abrir el enlace: {error}"))
 }
 
 /// Prueba de línea de comandos: consulta GitHub Releases e imprime el resultado.
@@ -256,12 +332,30 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn only_repository_release_urls_are_allowed() {
+        assert!(allowed_url(t(
+            "https://github.com/byKarpe/VisualLab/releases"
+        )));
+        assert!(allowed_url(t(
+            "https://github.com/byKarpe/VisualLab/releases/tag/v0.1.1"
+        )));
+        assert!(allowed_url(t(
+            "https://github.com/byKarpe/VisualLab/releases/download/v0.1.1/VisualLab-0.1.1-win64.zip"
+        )));
+        assert!(!allowed_url(t("https://example.com/VisualLab/releases")));
+        assert!(!allowed_url(t("https://github.com/byKarpe/Other/releases")));
+        assert!(!allowed_url(t(
+            "https://github.com/byKarpe/VisualLab/releases evil"
+        )));
+    }
+
+    #[test]
     fn parse_version_accepts_prefix_and_suffix() {
-        assert_eq!(parse_version("v0.10.0"), Some(vec![0, 10, 0]));
-        assert_eq!(parse_version("0.1.0"), Some(vec![0, 1, 0]));
-        assert_eq!(parse_version("1.2.3-beta"), Some(vec![1, 2, 3]));
-        assert_eq!(parse_version("basura"), None);
-        assert_eq!(parse_version(""), None);
+        assert_eq!(parse_version(t("v0.10.0")), Some(vec![0, 10, 0]));
+        assert_eq!(parse_version(t("0.1.0")), Some(vec![0, 1, 0]));
+        assert_eq!(parse_version(t("1.2.3-beta")), Some(vec![1, 2, 3]));
+        assert_eq!(parse_version(t("basura")), None);
+        assert_eq!(parse_version(t("")), None);
     }
 
     #[test]
@@ -275,48 +369,48 @@ mod tests {
     fn best_update_picks_highest_stable_newer() {
         let releases = json!([
             {
-                "tag_name": "v0.1.5",
-                "name": "Vieja",
-                "html_url": "https://example.test/old",
-                "draft": false,
-                "prerelease": false,
-                "assets": []
+                t("tag_name"): t("v0.1.5"),
+                t("name"): t("Vieja"),
+                t("html_url"): t("https://example.test/old"),
+                t("draft"): false,
+                t("prerelease"): false,
+                t("assets"): []
             },
             {
-                "tag_name": "v0.2.0",
-                "name": "Visual Lab 0.2.0",
-                "html_url": "https://example.test/020",
-                "draft": false,
-                "prerelease": false,
-                "body": "Novedades",
-                "assets": [
-                    { "name": "VisualLab-0.2.0-win64.zip", "browser_download_url": "https://example.test/VisualLab-0.2.0-win64.zip" },
-                    { "name": "notes.txt", "browser_download_url": "https://example.test/notes.txt" }
+                t("tag_name"): t("v0.2.0"),
+                t("name"): t("Visual Lab 0.2.0"),
+                t("html_url"): t("https://example.test/020"),
+                t("draft"): false,
+                t("prerelease"): false,
+                t("body"): t("Novedades"),
+                t("assets"): [
+                    { t("name"): t("VisualLab-0.2.0-win64.zip"), t("browser_download_url"): t("https://example.test/VisualLab-0.2.0-win64.zip") },
+                    { t("name"): t("notes.txt"), t("browser_download_url"): t("https://example.test/notes.txt") }
                 ]
             },
             {
-                "tag_name": "v0.3.0",
-                "name": "Borrador",
-                "draft": true,
-                "prerelease": false,
-                "assets": []
+                t("tag_name"): t("v0.3.0"),
+                t("name"): t("Borrador"),
+                t("draft"): true,
+                t("prerelease"): false,
+                t("assets"): []
             },
             {
-                "tag_name": "v0.4.0",
-                "name": "Beta",
-                "draft": false,
-                "prerelease": true,
-                "assets": []
+                t("tag_name"): t("v0.4.0"),
+                t("name"): t("Beta"),
+                t("draft"): false,
+                t("prerelease"): true,
+                t("assets"): []
             },
             {
-                "tag_name": "v0.1.0",
-                "name": "Actual",
-                "draft": false,
-                "prerelease": false,
-                "assets": []
+                t("tag_name"): t("v0.1.0"),
+                t("name"): t("Actual"),
+                t("draft"): false,
+                t("prerelease"): false,
+                t("assets"): []
             }
         ]);
-        let info = best_update(&releases, "0.1.0").expect("debe haber actualización");
+        let info = best_update(&releases, t("0.1.0")).expect("debe haber actualización");
         assert_eq!(info.version, "0.2.0");
         assert_eq!(info.tag, "v0.2.0");
         assert_eq!(info.name, "Visual Lab 0.2.0");
@@ -331,27 +425,30 @@ mod tests {
     fn best_update_returns_none_when_up_to_date() {
         let releases = json!([
             {
-                "tag_name": "v0.1.0",
-                "draft": false,
-                "prerelease": false,
-                "assets": []
+                t("tag_name"): t("v0.1.0"),
+                t("draft"): false,
+                t("prerelease"): false,
+                t("assets"): []
             }
         ]);
-        assert_eq!(best_update(&releases, "0.1.0"), None);
-        assert_eq!(best_update(&json!([]), "0.1.0"), None);
+        assert_eq!(best_update(&releases, t("0.1.0")), None);
+        assert_eq!(best_update(&json!([]), t("0.1.0")), None);
     }
 
     #[test]
     fn pick_asset_prefers_windows_package() {
         let assets = vec![
-            ("notas.txt".to_owned(), "https://x/notas.txt".to_owned()),
             (
-                "VisualLab-0.2.0-linux.tar.gz".to_owned(),
-                "https://x/linux".to_owned(),
+                t("notas.txt").to_owned(),
+                t("https://x/notas.txt").to_owned(),
             ),
             (
-                "VisualLab-0.2.0-win64.zip".to_owned(),
-                "https://x/win".to_owned(),
+                t("VisualLab-0.2.0-linux.tar.gz").to_owned(),
+                t("https://x/linux").to_owned(),
+            ),
+            (
+                t("VisualLab-0.2.0-win64.zip").to_owned(),
+                t("https://x/win").to_owned(),
             ),
         ];
         assert_eq!(pick_asset(&assets).as_deref(), Some("https://x/win"));

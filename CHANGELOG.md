@@ -4,7 +4,7 @@ Todos los cambios relevantes de **Visual Lab** (*byKarpe´s Projects*, Open Sour
 
 ---
 
-## [v0.2.0] — 2026-12-30
+## [v0.3.0] — 2026-12-30
 
 ### Nuevos efectos y generadores en GPU
 - **Generador de textos avanzado (`Texto`):**
@@ -35,7 +35,14 @@ Todos los cambios relevantes de **Visual Lab** (*byKarpe´s Projects*, Open Sour
 - **Icono nativo del programa:** el nuevo logotipo está incrustado como icono de `VisualLab.exe` y de la ventana.
 - **Sistema de temas estilo OSVJ + menú rápido `Temas ▾`:** 6 temas *Mac Seamless Glassmorphism* (**Mac Seamless**, **Cian Cyber**, **Escenario Carmesí**, **Esmeralda Matrix**, **Oro Solar** y **Estudio Grafito**) con persistencia automática en `%APPDATA%\VisualLab\settings.json` y fondo de lienzo adaptado al tema.
 - **Versión bilingüe (Español / English):** cambio instantáneo desde la barra de estado (`ES` / `EN`), desde **Salida** o con `--lang en`.
-- **Instalador para Windows (`VisualLab-0.2.0-Setup.exe`):** instalador moderno bilingüe (ES/EN) con Inno Setup 6, accesos directos opcionales y desinstalador limpio.
+- **Instalador para Windows (`VisualLab-0.3.0-Setup.exe`):** instalador moderno bilingüe (ES/EN) con Inno Setup 6, accesos directos opcionales y desinstalador limpio.
+
+---
+
+## [v0.2.0]
+
+- Interfaz bilingüe inicial Español / English y `README.en.md`.
+- Mejoras de seguridad en la carga del runtime NDI y comprobación de actualizaciones.
 
 ---
 

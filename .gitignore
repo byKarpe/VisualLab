@@ -10,6 +10,7 @@ Processing.NDI.Lib.*.dll
 # Capturas locales
 *.png
 !docs/**/*.png
+!assets/icon.png
 
 # Configuración local de editores
 .vscode/

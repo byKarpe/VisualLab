@@ -6,29 +6,31 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   windows:
-    name: build y publicar release
+    name: build, attest y publicar release
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: "1.100.0"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Tests
         run: cargo test
 
       - name: Compilar release
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Empaquetar PC
         shell: pwsh
@@ -48,8 +50,13 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart('v')
           Compress-Archive -Path "android\*" -DestinationPath "VisualLab-$version-android-src.zip" -Force
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: VisualLab-*-win64.zip
+
       - name: Publicar release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           # Sin el runtime NDI (propiedad de Vizrt): instala NDI Tools o define VISUALLAB_NDI_LIBRARY
           files: |
