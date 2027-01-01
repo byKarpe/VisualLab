@@ -141,19 +141,36 @@ impl Drop for NdiService {
     }
 }
 
-/// Rutas candidatas del runtime NDI 6 en Windows, en orden de preferencia.
+/// Rutas candidatas del runtime NDI 6 según el sistema operativo, en orden de preferencia.
 ///
 /// Primero se usan las instalaciones estándar de NDI Tools/Runtime. Solo si no
 /// están disponibles se acepta una ruta explícita en `VISUALLAB_NDI_LIBRARY`;
-/// no se carga automáticamente una DLL colocada junto al ejecutable.
+/// no se carga automáticamente una librería colocada junto al ejecutable.
 fn runtime_candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    paths.push(PathBuf::from(
-        r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll",
-    ));
-    paths.push(PathBuf::from(
-        r"C:\Program Files\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll",
-    ));
+    #[cfg(target_os = "windows")]
+    {
+        paths.push(PathBuf::from(
+            r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll",
+        ));
+        paths.push(PathBuf::from(
+            r"C:\Program Files\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll",
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        paths.push(PathBuf::from(
+            "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib",
+        ));
+        paths.push(PathBuf::from("/usr/local/lib/libndi.dylib"));
+        paths.push(PathBuf::from("/opt/homebrew/lib/libndi.dylib"));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        paths.push(PathBuf::from("/usr/lib/libndi.so"));
+        paths.push(PathBuf::from("/usr/local/lib/libndi.so"));
+        paths.push(PathBuf::from("/usr/lib/x86_64-linux-gnu/libndi.so"));
+    }
     if let Ok(path) = std::env::var(t("VISUALLAB_NDI_LIBRARY")) {
         let path = PathBuf::from(path);
         if path.is_file() {

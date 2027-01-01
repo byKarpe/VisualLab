@@ -35,6 +35,26 @@ fn settings_path() -> Option<PathBuf> {
             );
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            return Some(
+                PathBuf::from(home)
+                    .join("Library")
+                    .join("Application Support")
+                    .join("VisualLab")
+                    .join("settings.json"),
+            );
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME")
+            && !xdg.trim().is_empty()
+        {
+            return Some(PathBuf::from(xdg).join("visuallab").join("settings.json"));
+        }
+    }
     if let Ok(home) = std::env::var("HOME") {
         return Some(
             PathBuf::from(home)

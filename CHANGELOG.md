@@ -4,6 +4,22 @@ Todos los cambios relevantes de **Visual Lab** (*byKarpe´s Projects*, Open Sour
 
 ---
 
+## [v0.4.0] — 2027-01-01
+
+### Soporte multiplataforma (Windows, Linux y macOS)
+- **Linux (`x86_64`):** paquetes nativos generados automáticamente con GitHub Actions:
+  - `VisualLab-0.4.0-linux-x86_64.tar.gz` (portable con lanzador `.desktop` e icono).
+  - `VisualLab-0.4.0-linux-amd64.deb` (instalador para Debian / Ubuntu).
+  - Detección de pantallas HDMI/DP mediante `xrandr` y rutas NDI estándar en Linux.
+- **macOS (Apple Silicon `arm64`):** paquetes nativos generados automáticamente con GitHub Actions:
+  - `VisualLab-0.4.0-macos-arm64.dmg` (instalador con bundle `VisualLab.app` e icono `.icns`).
+  - `VisualLab-0.4.0-macos-arm64.tar.gz` (portable).
+  - Detección de pantallas mediante `NSScreen`, rutas NDI para macOS y preferencias en `~/Library/Application Support/VisualLab/`.
+- **Windows (`x64`):** instalador `VisualLab-0.4.0-Setup.exe` (Inno Setup 6) y paquete portable `VisualLab-0.4.0-win64.zip` compilados y atestados directamente desde GitHub Actions.
+- **Build provenance (Rustyard):** todos los binarios y paquetes de Windows, Linux y macOS se compilan y atestan con `actions/attest-build-provenance` desde GitHub Actions para compatibilidad automática con **Rustyard**.
+
+---
+
 ## [v0.3.0] — 2026-12-30
 
 ### Nuevos efectos y generadores en GPU

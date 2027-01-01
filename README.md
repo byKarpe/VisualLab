@@ -3,7 +3,7 @@
 **Español** | [English](README.en.md)
 
 [![CI](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml/badge.svg)](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml)
-[![Último Release v0.3.0](https://img.shields.io/badge/release-v0.3.0-C04BFF?style=flat)](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0)
+[![Último Release v0.4.0](https://img.shields.io/badge/release-v0.4.0-C04BFF?style=flat)](https://github.com/byKarpe/VisualLab/releases/tag/v0.4.0)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/visual-lab/)
 [![Rustyard crew: Deckhand](https://rustyard.store/crew/deckhand.svg)](https://github.com/rustyardorg/rustyard/pulls?q=is%3Apr+is%3Amerged+author%3AbyKarpe)
@@ -13,9 +13,8 @@ pensado para enviar su salida a **Resolume Arena**, **OBS** u otro equipo median
 **salida virtual HDMI/DisplayPort** o **RTMP**. Disponible para **Windows (PC)** y **Android
 (tablet)**, en **Español e Inglés**, con sistema de temas *Mac Seamless UI* al estilo OSVJ.
 
-> **Nuevo Release [v0.3.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0):**
-> Descarga el **[Instalador para Windows (`VisualLab-0.3.0-Setup.exe`)](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0)**
-> o el paquete portable, y consulta el detalle completo de novedades en [`CHANGELOG.md`](CHANGELOG.md).
+> **Nuevo Release [v0.4.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.4.0) (Windows, Linux y macOS):**
+> Descarga el instalador para **Windows (`Setup.exe`)**, **Linux (`.deb` / `.tar.gz`)** o **macOS (`.dmg` / `.tar.gz`)**, y consulta el detalle completo de novedades en [`CHANGELOG.md`](CHANGELOG.md).
 
 ![Escena completa de Visual Lab](docs/img/escena-completa.png)
 
@@ -58,11 +57,12 @@ Salidas: **NDI 6** (`Visual Lab (PC)` / `Visual Lab (Android)`), **Salida virtua
 
 ## Descargar e instalar
 
-Descarga la última versión (**[v0.3.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0)**) desde **[GitHub Releases](https://github.com/byKarpe/VisualLab/releases)**:
+Descarga la última versión (**[v0.4.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.4.0)**) desde **[GitHub Releases](https://github.com/byKarpe/VisualLab/releases)**:
 
-- **PC (Instalador recomendado):** `VisualLab-0.3.0-Setup.exe` → instalador guiado para Windows (Español / English) con accesos directos y desinstalador.
-- **PC (Portable):** `VisualLab-0.3.0-win64.zip` → descomprime y ejecuta `VisualLab.exe`.
-- **Android:** `VisualLab-0.3.0-android-src.zip` (código fuente) o la carpeta [`android/`](android/)
+- **Windows (Instalador recomendado):** `VisualLab-0.4.0-Setup.exe` (o portable `VisualLab-0.4.0-win64.zip`).
+- **Linux (`x86_64`):** `VisualLab-0.4.0-linux-amd64.deb` (Debian/Ubuntu) o `VisualLab-0.4.0-linux-x86_64.tar.gz` (portable).
+- **macOS (Apple Silicon `arm64`):** `VisualLab-0.4.0-macos-arm64.dmg` (`VisualLab.app`) o `VisualLab-0.4.0-macos-arm64.tar.gz`.
+- **Android:** `VisualLab-0.4.0-android-src.zip` (código fuente) o la carpeta [`android/`](android/)
   del repositorio → ábrelo en Android Studio, compila e instala en la tablet.
   Instrucciones en [`android/README.md`](android/README.md).
 

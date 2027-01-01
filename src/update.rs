@@ -86,20 +86,42 @@ pub fn compare_versions(a: &[u32], b: &[u32]) -> Ordering {
     Ordering::Equal
 }
 
-/// Elige el asset de descarga preferido: Windows (zip/exe/msi), luego cualquier
-/// archivo instalable y, si no hay, el primero.
+/// Elige el asset de descarga preferido según la plataforma actual.
 fn pick_asset(assets: &[(String, String)]) -> Option<String> {
-    let is_package = |name: &str| {
+    let is_windows_pkg = |name: &str| {
         let lower = name.to_ascii_lowercase();
         lower.ends_with(t(".zip")) || lower.ends_with(t(".exe")) || lower.ends_with(t(".msi"))
     };
+    let is_linux_pkg = |name: &str| {
+        let lower = name.to_ascii_lowercase();
+        lower.contains("linux")
+            && (lower.ends_with(".tar.gz")
+                || lower.ends_with(".deb")
+                || lower.ends_with(".appimage"))
+    };
+    let is_macos_pkg = |name: &str| {
+        let lower = name.to_ascii_lowercase();
+        (lower.contains("macos") || lower.contains("darwin"))
+            && (lower.ends_with(".dmg") || lower.ends_with(".tar.gz") || lower.ends_with(".zip"))
+    };
+
+    if cfg!(target_os = "linux") {
+        if let Some((_, url)) = assets.iter().find(|(name, _)| is_linux_pkg(name)) {
+            return Some(url.clone());
+        }
+    } else if cfg!(target_os = "macos")
+        && let Some((_, url)) = assets.iter().find(|(name, _)| is_macos_pkg(name))
+    {
+        return Some(url.clone());
+    }
+
     assets
         .iter()
         .find(|(name, _)| {
             let lower = name.to_ascii_lowercase();
-            (lower.contains(t("win")) || lower.contains(t("windows"))) && is_package(name)
+            (lower.contains(t("win")) || lower.contains(t("windows"))) && is_windows_pkg(name)
         })
-        .or_else(|| assets.iter().find(|(name, _)| is_package(name)))
+        .or_else(|| assets.iter().find(|(name, _)| is_windows_pkg(name)))
         .or_else(|| assets.first())
         .map(|(_, url)| url.clone())
 }
@@ -436,22 +458,33 @@ mod tests {
     }
 
     #[test]
-    fn pick_asset_prefers_windows_package() {
+    fn pick_asset_prefers_platform_package() {
         let assets = vec![
             (
                 t("notas.txt").to_owned(),
                 t("https://x/notas.txt").to_owned(),
             ),
             (
-                t("VisualLab-0.2.0-linux.tar.gz").to_owned(),
+                t("VisualLab-0.4.0-linux-x86_64.tar.gz").to_owned(),
                 t("https://x/linux").to_owned(),
             ),
             (
-                t("VisualLab-0.2.0-win64.zip").to_owned(),
+                t("VisualLab-0.4.0-macos-arm64.dmg").to_owned(),
+                t("https://x/mac").to_owned(),
+            ),
+            (
+                t("VisualLab-0.4.0-win64.zip").to_owned(),
                 t("https://x/win").to_owned(),
             ),
         ];
-        assert_eq!(pick_asset(&assets).as_deref(), Some("https://x/win"));
+        let expected = if cfg!(target_os = "linux") {
+            "https://x/linux"
+        } else if cfg!(target_os = "macos") {
+            "https://x/mac"
+        } else {
+            "https://x/win"
+        };
+        assert_eq!(pick_asset(&assets).as_deref(), Some(expected));
         assert_eq!(pick_asset(&[]), None);
     }
 }

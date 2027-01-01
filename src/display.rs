@@ -72,7 +72,115 @@ pub fn detect_monitors_sync() -> Vec<MonitorInfo> {
             return list;
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(list) = detect_linux_monitors()
+            && !list.is_empty()
+        {
+            return list;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(list) = detect_macos_monitors()
+            && !list.is_empty()
+        {
+            return list;
+        }
+    }
     default_monitors()
+}
+
+#[cfg(target_os = "linux")]
+fn detect_linux_monitors() -> Option<Vec<MonitorInfo>> {
+    let output = std::process::Command::new("xrandr")
+        .arg("--query")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Some(parse_xrandr_output(&stdout))
+}
+
+#[cfg(target_os = "macos")]
+fn detect_macos_monitors() -> Option<Vec<MonitorInfo>> {
+    let script = concat!(
+        "ObjC.import('AppKit'); ",
+        "var screens = $.NSScreen.screens; ",
+        "var out = []; ",
+        "for (var i = 0; i < screens.count; i++) { ",
+        "  var s = screens.objectAtIndex(i); ",
+        "  var f = s.frame; ",
+        "  out.push('DISPLAY' + (i+1) + '|' + Math.round(f.origin.x) + '|' + Math.round(f.origin.y) + '|' + Math.round(f.size.width) + '|' + Math.round(f.size.height) + '|' + (i === 0)); ",
+        "} ",
+        "out.join('\\n');"
+    );
+    let output = std::process::Command::new("osascript")
+        .args(["-l", "JavaScript", "-e", script])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Some(parse_monitor_lines(&stdout))
+}
+
+/// Parsea la salida de `xrandr --query` en Linux (pantallas conectadas con geometría `WxH+X+Y`).
+#[must_use]
+pub fn parse_xrandr_output(raw: &str) -> Vec<MonitorInfo> {
+    let mut result = Vec::new();
+    for line in raw.lines() {
+        let mut tokens = line.split_whitespace();
+        let Some(device) = tokens.next() else {
+            continue;
+        };
+        if tokens.next() != Some("connected") {
+            continue;
+        }
+        let mut primary = false;
+        let mut geom = None;
+        for token in tokens {
+            if token == "primary" {
+                primary = true;
+                continue;
+            }
+            if let Some(parsed) = parse_xrandr_geom(token) {
+                geom = Some(parsed);
+                break;
+            }
+        }
+        let Some((width, height, x, y)) = geom else {
+            continue;
+        };
+        if width == 0 || height == 0 {
+            continue;
+        }
+        let index = result.len() + 1;
+        result.push(MonitorInfo {
+            label: format!("Pantalla {index} ({device})"),
+            device: device.to_owned(),
+            x,
+            y,
+            width,
+            height,
+            primary,
+        });
+    }
+    result
+}
+
+fn parse_xrandr_geom(token: &str) -> Option<(u32, u32, i32, i32)> {
+    let mut parts = token.split('+');
+    let dims = parts.next()?;
+    let x = parts.next()?.parse::<i32>().ok()?;
+    let y = parts.next()?.parse::<i32>().ok()?;
+    let mut wh = dims.split('x');
+    let w = wh.next()?.parse::<u32>().ok()?;
+    let h = wh.next()?.parse::<u32>().ok()?;
+    Some((w, h, x, y))
 }
 
 #[cfg(windows)]
@@ -168,5 +276,20 @@ mod tests {
     fn parse_monitor_lines_ignores_zero_dimensions() {
         let sample = "\\\\.\\DISPLAY1|0|0|0|1080|True\n";
         assert!(parse_monitor_lines(sample).is_empty());
+    }
+
+    #[test]
+    fn parse_xrandr_output_extracts_connected_displays() {
+        let sample = "Screen 0: minimum 320 x 200, current 3200 x 1080\n\
+                      eDP-1 connected primary 1920x1080+0+0 (normal) 344mm x 194mm\n\
+                      HDMI-1 connected 1280x720+1920+0 (normal) 527mm x 296mm\n\
+                      DP-1 disconnected (normal)\n";
+        let list = parse_xrandr_output(sample);
+        assert_eq!(list.len(), 2);
+        assert!(list[0].primary);
+        assert_eq!((list[0].width, list[0].height), (1920, 1080));
+        assert_eq!(list[1].device, "HDMI-1");
+        assert!(!list[1].primary);
+        assert_eq!((list[1].x, list[1].y), (1920, 0));
     }
 }

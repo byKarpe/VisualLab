@@ -3,14 +3,14 @@
 [Español](README.md) | **English**
 
 [![CI](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml/badge.svg)](https://github.com/byKarpe/VisualLab/actions/workflows/ci.yml)
-[![Latest Release v0.3.0](https://img.shields.io/badge/release-v0.3.0-C04BFF?style=flat)](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0)
+[![Latest Release v0.4.0](https://img.shields.io/badge/release-v0.4.0-C04BFF?style=flat)](https://github.com/byKarpe/VisualLab/releases/tag/v0.4.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/visual-lab/)
 
 **Visual Lab** (*byKarpe´s Projects*) is a real-time visual generator for VJ and live shows, designed to send its output to **Resolume Arena**, **OBS**, or another PC via **NDI**, **Virtual HDMI/DisplayPort clean feed**, or **RTMP**. Available for **Windows (PC)** and **Android (tablet)**, in **Spanish & English**, with an OSVJ-style *Mac Seamless UI* theme system.
 
-> **New Release [v0.3.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0):**
-> Download the **[Windows Installer (`VisualLab-0.3.0-Setup.exe`)](https://github.com/byKarpe/VisualLab/releases/tag/v0.3.0)** or the portable ZIP, and see all changes in [`CHANGELOG.md`](CHANGELOG.md).
+> **New Release [v0.4.0](https://github.com/byKarpe/VisualLab/releases/tag/v0.4.0) (Windows, Linux & macOS):**
+> Download the installer for **Windows (`Setup.exe`)**, **Linux (`.deb` / `.tar.gz`)**, or **macOS (`.dmg` / `.tar.gz`)**, and see all changes in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## What's new in v0.3.0
 
